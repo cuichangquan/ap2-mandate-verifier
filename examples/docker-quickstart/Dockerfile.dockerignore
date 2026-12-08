@@ -1,0 +1,7 @@
+**
+!examples/
+!examples/docker-quickstart/
+!examples/docker-quickstart/verify.rb
+!test/
+!test/support/
+!test/support/multi_item_fixture.rb
