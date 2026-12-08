@@ -12,6 +12,30 @@
 
 ## まず動かす
 
+### Dockerで注文数量を検証する
+
+このリポジトリを取得し、Docker Composeが使える状態で、リポジトリのルートから次を実行します。
+ホストにRubyやRailsを入れたり、別のデモを起動したりする必要はありません。
+
+```sh
+docker compose -f examples/docker-quickstart/compose.yml run --build --rm verify
+```
+
+公開済みの `ap2_mandate_verifier` 1.7.0 をコンテナにインストールします。合成データで、承認した数量と一致する注文にはEvidenceが返り、Teaを1個減らした注文は数量不一致で拒否されます。実測出力：
+
+```text
+ap2_mandate_verifier 1.7.0 (installed Gem)
+Approved: Coffee 2, Tea 3
+Order: Coffee 2, Tea 3 | verified_research (scoped_research_verified) | Evidence: yes
+Order: Coffee 2, Tea 2 | rejected (constraint_mismatch) | Evidence: no
+Checkout verification only. No payment is executed.
+```
+
+両方が期待どおりなら終了コードは0、それ以外は非0です。検証成功は注文が承認条件を満たしたという意味で、決済は実行しません。
+[公開検証APIを呼ぶRubyコード](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/examples/docker-quickstart/verify.rb)（リポジトリ専用のサンプル）。
+
+### インストール済みGemの例を動かす
+
 インストール済みGemでは、READMEの相対リンクは同梱ファイルを指します。GitHubへのリンクは、リポジトリのガイド・過去の記録・ソース専用例を開きます。
 
 この最小SDK手順は**公開済み1.7.0**を使います。新CLIは[Gemだけで動かす組込み手順](docs/RUBY_INTEGRATION.ja.md)を使ってください。

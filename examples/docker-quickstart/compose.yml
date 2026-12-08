@@ -1,0 +1,6 @@
+services:
+  verify:
+    build:
+      context: ../..
+      dockerfile: examples/docker-quickstart/Dockerfile
+    network_mode: none

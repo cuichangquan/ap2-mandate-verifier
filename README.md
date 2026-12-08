@@ -12,6 +12,30 @@ No Rails dependency. **Verification success is not purchase or payment success; 
 
 ## Start here
 
+### Verify order quantities with Docker
+
+From the root of this repository, run the following command with Docker Compose available.
+No host Ruby, Rails, or separate demo is needed.
+
+```sh
+docker compose -f examples/docker-quickstart/compose.yml run --build --rm verify
+```
+
+The container installs published `ap2_mandate_verifier` 1.7.0. With synthetic data, the order matching the approved quantities returns Evidence; the order with one fewer Tea item is rejected for a quantity mismatch. Observed output:
+
+```text
+ap2_mandate_verifier 1.7.0 (installed Gem)
+Approved: Coffee 2, Tea 3
+Order: Coffee 2, Tea 3 | verified_research (scoped_research_verified) | Evidence: yes
+Order: Coffee 2, Tea 2 | rejected (constraint_mismatch) | Evidence: no
+Checkout verification only. No payment is executed.
+```
+
+The command exits 0 only when both cases match expectations. Verification success means the order meets the approval conditions; it does not execute a payment.
+[Ruby code calling the public verification API](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/examples/docker-quickstart/verify.rb) (repository-only example).
+
+### Run examples from the installed Gem
+
 In an installed Gem, relative README links point to bundled files. Links to GitHub open repository guides, historical records or source-only examples.
 
 This minimal SDK quick start uses **published 1.7.0**. For its integration CLI, use the [Gem-only integration instructions](docs/RUBY_INTEGRATION.md).
