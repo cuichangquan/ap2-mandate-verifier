@@ -99,7 +99,7 @@ module LongPaymentProcessOracle
     _, status = Timeout.timeout(30) { Process.wait2(worker[0]) }
     assert(killed ? status.signaled? && status.termsig == Signal.list.fetch("KILL") : status.success?, "worker exit status")
     worker[1].close
-    worker[2].close
+    worker[2].close unless worker[2].closed?
     @live.delete(worker)
   end
   def self.once(path, directory, phase = "none")
@@ -186,6 +186,60 @@ module LongPaymentProcessOracle
     reopened.close
     @cases << {case: label, workers: paths.size, starts: expected, spent: expected * 40000}
   end
+  # Compare the same valid fixture and mock processor in two independent
+  # databases. The only difference after reservation is the Host decision.
+  def self.protected_authority_before_start(workspace)
+    fixture = build(max_occurrences: 2, budget_max: 80000)
+    occurrence = item(fixture, "2028-01", "authority")
+    [false, true].each do |invalidate|
+      label = invalidate ? "host_invalidated_before_start" : "host_active_before_start"
+      directory = File.join(workspace, label)
+      store = prepare(directory, fixture)
+      store.authorize!(**occurrence.fetch(:authorization))
+      path = File.join(directory, "public-authority.json")
+      File.write(path, JSON.generate(scope: occurrence.fetch(:scope), raw: occurrence.fetch(:raw)), mode: "w", perm: 0o600)
+      2.times do
+        assert(M::LongPayment.verify(**occurrence.fetch(:raw)).verified?, "ordinary repeated verification succeeds")
+      end
+      usage(store, fixture, 0, 0)
+      assert(effects(directory).empty?, "verification alone never dispatches")
+
+      w = worker(path, directory, "after_reserve")
+      assert(line(w)["ready"], "independent purchaser ready")
+      release(w)
+      assert(line(w)["checkpoint"] == "after_reserve", "purchaser waiting before start")
+      service = A::Service.new(store: store)
+      assert(service.lookup(**occurrence.fetch(:scope)).status == :pending, "reservation visible to independent Host")
+      usage(store, fixture, 1, 40000)
+      if invalidate
+        assert(store.invalidate_authority!(**fixture.fetch(:series_scope), expected_epoch: 1) == 2, "Host invalidation committed")
+        assert(!store.usage(**fixture.fetch(:series_scope)).fetch(:authority_active), "Host authority inactive")
+      end
+      assert(effects(directory).empty?, "no effect before start")
+      w[2].close # EOF releases the before-start checkpoint.
+      result = line(w)
+      wait(w)
+      assert(result["status"] == "reserved" && result["ticket"], "worker obtained the original reservation")
+      assert(result["dispatch"] == !invalidate, "start follows committed Host state")
+      ledger = effects(directory)
+      expected_amount = invalidate ? 0 : 40000
+      assert(ledger.size == (invalidate ? 0 : 1) && ledger.sum { |row| row.fetch("amount") } == expected_amount,
+        "independent effect ledger matches expected dispatch")
+      retry_result = once(path, directory)
+      assert(!retry_result["ticket"] && !retry_result["dispatch"], "repeat never obtains a new Ticket or start")
+      assert(effects(directory) == ledger, "repeat does not change the mock ledger")
+      usage(store, fixture, 1, 40000)
+      state = invalidate ? "reserved" : "processing"
+      SQLite3::Database.new(File.join(directory, "ledger.sqlite3"), readonly: true) do |db|
+        assert(db.execute("SELECT state FROM ap2_attempts") == [[state]], "independent read confirms retained attempt state")
+      end
+      @cases << {case: label, start_granted: result.fetch("dispatch"), mock_effects: ledger.size,
+        mock_amount: expected_amount, attempt_state: state, retained_count: 1, retained_spent: 40000}
+    ensure
+      store&.close
+    end
+  end
+
   def self.authority_controls(workspace)
     fixture = build(max_occurrences: 3, budget_max: 120000)
     directory = File.join(workspace, "rotation")
@@ -347,6 +401,7 @@ module LongPaymentProcessOracle
       usage(store, fixture, 1, 40000)
       store.close
       @cases << {case: "transaction_rollback", failed_ticket: false, rolled_back_count: 0, rolled_back_spent: 0}
+      protected_authority_before_start(workspace)
       authority_controls(workspace)
     end
     puts JSON.generate(status: "PASS", checks: @checks, cases: @cases,
