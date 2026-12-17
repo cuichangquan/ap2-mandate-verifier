@@ -79,6 +79,26 @@ module PaymentAcceptanceTest
     replay = accept.call
     assert(replay.diagnostic.reason == :pending, "existing pending state catalog") if ENV.fetch("AP2_PAYMENT_DIAGNOSTICS_TESTS", "1") != "0"
     assert(replay.status == :pending && replay.ticket.nil? && replay.closed_sd_jwt == payment.closed_sd_jwt, "replay no new fence")
+    # Refresh the same approved business terms while keeping the Host operation fixed.
+    refreshed_checkout = M::CheckoutJWT.sign(checkout: state.fetch(:checkout),
+      profile_ref: ConditionalCheckoutExample::PROFILE, signer: signer.call(merchant), public_key_pem: merchant.public_to_pem).jwt
+    refreshed_details = M::Payment.details(checkout_jwt: refreshed_checkout, trusted_merchant_public_key_pem: merchant.public_to_pem,
+      expected_merchant_id: "shop", payment_instrument: details.fetch("payment_instrument"))
+    refreshed_buyer = M::Buyer.issue_closed(checkout_jwt: refreshed_checkout, approved_checkout_jwt: refreshed_checkout,
+      trusted_merchant_public_key_pem: merchant.public_to_pem, expected_merchant_id: "shop", issued_at: NOW,
+      expires_at: NOW + 60, signer: signer.call(provider), public_key_pem: provider.public_to_pem)
+    refreshed_payment = M::Payment.issue_direct(payment: refreshed_details, approved_payment: refreshed_details, issued_at: NOW,
+      expires_at: NOW + 120, signer: signer.call(provider), public_key_pem: provider.public_to_pem)
+    refreshed = raw.merge(closed_sd_jwt: refreshed_payment.closed_sd_jwt, expected_payment: refreshed_details,
+      checkout_inputs: raw.fetch(:checkout_inputs).merge(closed_sd_jwt: refreshed_buyer.closed_sd_jwt,
+        expected_checkout_jwt: refreshed_checkout))
+    assert(refreshed_checkout != checkout && refreshed_buyer.closed_sd_jwt != buyer.closed_sd_jwt &&
+      refreshed_payment.closed_sd_jwt != payment.closed_sd_jwt, "fresh signed wires differ for the same approved operation")
+    assert(M::Payment.verify(**refreshed).verified?, "legitimate full wire refresh verifies independently")
+    same_operation = accept.call(scope, refreshed)
+    assert(same_operation.status == :pending && same_operation.ticket.nil? &&
+      same_operation.processor_key == replay.processor_key && same_operation.signed_wires == replay.signed_wires,
+      "full refresh retains the original operation, first wires and processor key without a new ticket")
     changed = copy(raw); changed[:expected_payment]["payment_instrument"]["id"] = "other"
     assert(accept.call(scope, changed).status == :rejected, "raw verifier result cannot be bypassed")
     expired = copy(raw); expired[:verified_at] = NOW + 60; expired[:checkout_inputs][:verified_at] = NOW + 60
