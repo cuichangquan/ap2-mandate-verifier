@@ -41,3 +41,39 @@ A Host must keep business IDs stable, hold unknown outcomes, stop on unavailable
 [PR #422](https://github.com/google-agentic-commerce/AP2/pull/422) was open at review. Compared upstream main `e1ea56db72a6385bce3e5c1112b3a56ce60acb43` with proposal `efc207d955c6c7a574b925babf290be03d117ff5`. The six encoded blocks across the Checkout and Payment documents were unchanged. Independent decoding, including the nested Checkout JWT, and SHA-256 recomputation over each encoded disclosure found that zero of six displayed examples in main matched the encoded content, while all six matched in the proposal. The comparison included the P-256 points, Checkout line items, currency/unit labels, disclosure salts and digests. It did not establish issuer or merchant signature validity; suitable pinned verification keys for these examples were not established, so signature verification is **NOT_RUN**.
 
 The relevant Ruby and Ruby/Python interop fixtures are independently generated synthetic cases. The pinned upstream source and schemas used by the interop tests are separate from the explanatory examples. No fixture or verifier change is required for this editorial proposal.
+
+## Direct restart and synthetic Host status (2026-12-19 JST)
+
+Source baseline: `2914afde80d327abbaecfb8ad7c1fc4ede3c4db0`. Test-only evidence with the public APIs, synthetic keys, protected business inputs and an injected clock. No runtime, profile, dependency, public API or seven-input Checkout change.
+
+### Direct payment after a lost mock response
+
+`test/payment_acceptance_restart_test.rb` verifies both original and freshly signed presentations through the public verifier. The first signed wires, Receipt reference and processor key survive reopening the same SQLite ledger in a separate process. The mock counts requests before deduplication and persists the effect and Receipt before a deterministic exit. This models an undelivered response, not a real network outage.
+
+| Boundary | Start grants / dispatch requests / effects / queries | Durable outcome |
+| --- | --- | --- |
+| Worker exits after the mock effect but before the Host sees the reply | 1 / 1 / 1 / 1 | Original attempt stays processing without a Receipt until independently verified reconciliation. Re-signing and later retries do not mint another Ticket. |
+| Worker exits after start but before dispatch | 1 / 0 / 0 / 1 | Original attempt stays processing, without Receipt or automatic dispatch. |
+
+A valid, coherently re-signed price revision conflicts with the old Host approval and leaves the ledger and mock journal unchanged. Existing tests separately cover a valid Receipt for a different reference and corrupt or missing storage.
+
+### Execution-time status observed by the Host
+
+`test/payment_revocation_host_test.rb` exercises a synthetic Host policy inspired by [AP2 Issue #386](https://github.com/google-agentic-commerce/AP2/issues/386), not a standard or SDK-supplied status protocol. The policy verifies a pinned signer and enrolled subject, compares expiry and observation to a trusted clock, and keeps monotonic observations in a single process. Fetch time does not extend freshness. A valid AP2 payment is a precondition in each case.
+
+The positive control reaches one start and one mock effect. Revocation, expiry (including equality), stale re-fetch, wrong issuer/key/subject, malformed input, feed failure/timeout, and regressions in generation or observation must produce zero start grants and zero effects. Host refusals stop before calling start. Committed local invalidation is a separate case: the Gem is called, returns no start grant, and does not cause a mock effect. The reservation and allowance debit remain in place. Feed recovery alone does not dispatch.
+
+### Test evidence and remaining verification
+
+The original isolated Linux MRI 3.4.12 run used sqlite3 2.10.2 / SQLite 3.54.1. Direct passed 42 parent checks (with worker checkpoints); the previous Host test revision passed 158 checks in 15 cases; the six related suites passed 1,361 checks. The first Host batch stopped on test setup, which was fixed before that passing run.
+
+The original Direct source SHA-256 was `d999ec8c08bc1a898bb091550bbabf50f1fbe4e98a4470e8b230e20e4ba452c7`. After the isolated environment was replaced, the Direct source was reconstructed but does not match that hash: **NOT_RUN for the reconstructed source**. Independent review also identified that the passing Host generation case tested generation and observation rollback at once. Its amended generation-only case and local Ruby 4.0 are **NOT_RUN**. The candidate adds both scripts to the existing source CI test list. The draft PR run is the first execution for these exact restored/revised candidates; the job logs, not just the workflow conclusion, are the evidence for Ruby 3.4 and 4.0.
+
+With the pinned dependencies already present, run the following from the checkout on supported Linux MRI:
+
+```sh
+ruby test/payment_acceptance_restart_test.rb
+ruby test/payment_revocation_host_test.rb
+```
+
+No real Issuer, processor network behavior, external settlement, shared persistence of authority observations, or distributed exactly-once guarantee is established.
