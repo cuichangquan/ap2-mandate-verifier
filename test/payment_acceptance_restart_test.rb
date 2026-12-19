@@ -103,6 +103,12 @@ module PaymentAcceptanceRestartTest
     end
   end
 
+  def self.expect_events(journal, key, expected, phase)
+    entries = journal.events
+    check(entries.map { |event| event.fetch("type") } == expected, "#{phase}: exact start/request/effect/query order")
+    check(entries.all? { |event| event.fetch("key") == key }, "#{phase}: first processor key only")
+  end
+
   def self.attempt_states(path)
     db = SQLite3::Database.new(path, readonly: true)
     db.execute("SELECT state FROM ap2_attempts").flatten
