@@ -21,10 +21,10 @@ module RubyIntegrationTest
     @checks += 1
     raise "integration: #{label}" unless value
   end
-  def self.command(*args, exit_code: 0)
+  def self.command(*args, exit_code: 0, script: File.join(ROOT, "ruby_integration.rb"))
     load_path = ENV["AP2_INSTALLED"] == "1" ? [] : ["-I", File.expand_path("../lib", __dir__)]
     output = error = status = nil
-    Open3.popen3(RbConfig.ruby, *load_path, File.join(ROOT, "ruby_integration.rb"), *args) do |stdin, stdout, stderr, wait|
+    Open3.popen3(RbConfig.ruby, *load_path, script, *args) do |stdin, stdout, stderr, wait|
       stdin.close
       @pids << wait.pid
       begin
@@ -137,6 +137,16 @@ module RubyIntegrationTest
       check(!File.exist?(File.join(dir, name)), "lost storage not recreated")
     end
   end
+  # Companion is source-only; even installed lanes run the checkout's new script
+  # with the actual installed Gem (no -Ilib). It performs no dispatch.
+  settlement = command(script: File.expand_path("../examples/integration/payment_receipt_settlement.rb", __dir__))
+  expected = {"same" => "match", "amount_differs" => "mismatch", "currency_differs" => "mismatch",
+    "other_payment" => "hold", "unavailable" => "hold", "pending" => "hold", "invalid_amount" => "hold"}
+  rows = settlement.fetch("cases")
+  check(rows.size == expected.size && rows.to_h { |row| row.values_at("case", "app_settlement") } == expected,
+    "independent settlement decisions")
+  check(rows.all? { |row| row.fetch("verified") == true && row.fetch("payment_succeeded") == true },
+    "same authentic reported Success; separate app decisions")
   puts JSON.generate(suite: "ruby_integration", checks: @checks, separate_ruby_processes: @pids.size,
     scenarios: 9, result: "PASS", sdk_load: ENV["AP2_INSTALLED"] == "1" ? "installed_gem" : "repository_lib")
 end

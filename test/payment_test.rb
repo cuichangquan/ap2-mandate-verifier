@@ -71,7 +71,9 @@ module PaymentTest
     details.merge("payee" => {"id" => "other", "name" => "Office supplies"}),
     details.merge("payment_amount" => {"amount" => 301, "currency" => "USD"}),
     details.merge("payment_amount" => {"amount" => 300, "currency" => "EUR"}),
-    details.merge("payment_instrument" => {"id" => "other", "type" => "card"})]
+    details.merge("payment_instrument" => {"id" => "other", "type" => "card"}),
+    details.merge("payment_instrument" => details.fetch("payment_instrument").merge("type" => "network_token")),
+    details.merge("payment_instrument" => details.fetch("payment_instrument").merge("unknown" => true))]
   bad_payments.each do |value|
     claims = original.merge("delegate_payload" => [original["delegate_payload"][0].merge(value)])
     wire = sign_claims(claims, provider, "example+sd-jwt")
@@ -211,6 +213,21 @@ module PaymentTest
     new_open, new_closed = mutate_open.call(value)
     assert(!P.verify(**args.merge(open_sd_jwt: new_open, closed_sd_jwt: new_closed)).verified?, "signed policy rejection")
   end
+  # Keep the approved Closed instrument and fixed fields identical; vary only
+  # the signed Open allowlist candidate type or add an unsupported property.
+  control_open, control_closed = mutate_open.call(content)
+  assert(P.verify(**args.merge(open_sd_jwt: control_open, closed_sd_jwt: control_closed)).verified?, "re-signed policy control")
+  [{"type" => "network_token"}, {"payee_address" => "unsupported"}].each do |mutation|
+    modified = Marshal.load(Marshal.dump(content))
+    candidate = modified.fetch("constraints").find { |c| c["type"] == "payment.allowed_payment_instruments" }.fetch("allowed").first
+    candidate.merge!(mutation)
+    new_open, new_closed = mutate_open.call(modified)
+    result = P.verify(**args.merge(open_sd_jwt: new_open, closed_sd_jwt: new_closed))
+    assert(!result.verified?, "signed allowed instrument policy mismatch")
+    if ENV.fetch("AP2_PAYMENT_DIAGNOSTICS_TESTS", "1") != "0" && mutation.key?("type")
+      assert(result.diagnostic.reason == :payment_conditions_mismatch, "same ID/different type reaches policy comparison")
+    end
+  end
   [{"iat" => NOW+1}, {"iat" => NOW-301}, {"sd_hash" => "A"*43}, {"aud" => "wrong"},
    {"nonce" => "wrong"}, {"_sd_alg" => "sha-512"}].each do |change|
     forged = sign_claims(terminal.merge(change), agent, "kb+sd-jwt")
@@ -255,6 +272,21 @@ module PaymentTest
   assert(!called, "terminal preflight occurs before signer side effects")
   invalid { P.issue_open(**open_args.merge(fixed: {"unknown" => "secret"})) }
   invalid { P.issue_closed(**close_args.merge(agent_public_key_pem: wrong.public_to_pem, signer: signer.call(wrong))) }
+  # Separate approved Checkout and different signed transaction, not re-signing
+  # the original transaction. Receipt issuer below remains the original mock processor.
+  other_order = state.fetch(:checkout).merge("id" => "office-2")
+  other_checkout = M::CheckoutJWT.sign(checkout: other_order, profile_ref: ConditionalCheckoutExample::PROFILE,
+    signer: signer.call(merchant), public_key_pem: merchant.public_to_pem).jwt
+  other_payment = P.details(checkout_jwt: other_checkout, trusted_merchant_public_key_pem: merchant.public_to_pem,
+    expected_merchant_id: "shop", payment_instrument: details.fetch("payment_instrument"))
+  other_buyer = M::Buyer.issue_closed(checkout_jwt: other_checkout, approved_checkout_jwt: other_checkout,
+    trusted_merchant_public_key_pem: merchant.public_to_pem, expected_merchant_id: "shop",
+    issued_at: NOW, expires_at: NOW + 60, signer: signer.call(provider), public_key_pem: provider.public_to_pem)
+  other_issued = P.issue_direct(payment: other_payment, approved_payment: other_payment, issued_at: NOW, expires_at: NOW + 60,
+    signer: signer.call(provider), public_key_pem: provider.public_to_pem)
+  other_args = direct_args.merge(closed_sd_jwt: other_issued.closed_sd_jwt, expected_payment: other_payment,
+    checkout_inputs: direct_inputs.merge(closed_sd_jwt: other_buyer.closed_sd_jwt, expected_checkout_jwt: other_checkout))
+  assert(other_payment.fetch("transaction_id") != details.fetch("transaction_id") && P.verify(**other_args).verified?, "separate authentic transaction")
   receipts = []
   [issued, closed].each do |presentation|
     ref = Base64.urlsafe_encode64(Digest::SHA256.digest(presentation.closed_sd_jwt), padding: false)
@@ -274,7 +306,31 @@ module PaymentTest
         r = R.verify(**rargs.merge(k => v))
         assert(!r.verified? && !r.payment_succeeded? && !r.payment_rejected?, "receipt rejects #{k}")
       end
-      bad_receipt = JWT.decode(receipt.jwt, nil, false).first.merge("reference" => "A" * 43)
+      # Reproduce only the upstream sample calculation locally (no Python SDK here).
+      # Keep issuer, key, algorithm, payment ID, outcome and time unchanged.
+      claims = JWT.decode(receipt.jwt, merchant, true, algorithms: ["ES256"]).first
+      jwt_ref = Base64.urlsafe_encode64(Digest::SHA256.digest(presentation.closed_sd_jwt.split("~", 2).first), padding: false)
+      assert(jwt_ref != ref, "JWT-only reference differs from original-wire hash")
+      jwt_only = JWT.encode(claims.merge("reference" => jwt_ref), merchant, "ES256", {"typ" => "JWT"})
+      assert(JWT.decode(jwt_only, merchant, true, algorithms: ["ES256"]).first == claims.merge("reference" => jwt_ref), "reference-only Receipt is authentically signed")
+      mismatched = R.verify(**rargs.merge(jwt: jwt_only))
+      assert(!mismatched.verified? && !mismatched.payment_succeeded? && !mismatched.payment_rejected?, "JWT-only Receipt is not an outcome")
+      if ENV.fetch("AP2_PAYMENT_DIAGNOSTICS_TESTS", "1") != "0"
+        assert(mismatched.diagnostic.reason == :receipt_reference_mismatch, "reference-only failure reaches binding")
+      end
+      other_receipt = R.sign(closed_sd_jwt: other_issued.closed_sd_jwt, issuer: "processor", outcome: outcome,
+        payment_id: "payment-2", issued_at: NOW, signer: signer.call(merchant), public_key_pem: merchant.public_to_pem, **result_fields)
+      assert(R.verify(**rargs.merge(jwt: other_receipt.jwt, closed_sd_jwt: other_issued.closed_sd_jwt, expected_payment_id: "payment-2")).verified?, "different-transaction Receipt valid in own context")
+      other_result = R.verify(**rargs.merge(jwt: other_receipt.jwt))
+      assert(!other_result.verified? && !other_result.payment_succeeded? && !other_result.payment_rejected?, "different transaction never finalizes original")
+      # Even with the alternate payment ID supplied as the expected ID, the
+      # different final Closed reference must reject against the first wire.
+      other_wire_only = R.verify(**rargs.merge(jwt: other_receipt.jwt, expected_payment_id: "payment-2"))
+      assert(!other_wire_only.verified? && !other_wire_only.payment_succeeded? && !other_wire_only.payment_rejected?, "different transaction reference alone rejects")
+      if ENV.fetch("AP2_PAYMENT_DIAGNOSTICS_TESTS", "1") != "0"
+        assert(other_wire_only.diagnostic.reason == :receipt_reference_mismatch, "different transaction reaches reference")
+      end
+      bad_receipt = claims.merge("reference" => "A" * 43)
       assert(!R.verify(**rargs.merge(jwt: JWT.encode(bad_receipt, merchant, "ES256", {"typ" => "JWT"}))).verified?, "signed wrong receipt reference")
     end
   end
@@ -334,7 +390,7 @@ module PaymentTest
   end
   if ENV["PAYMENT_EXPORT"]
     File.write(ENV.fetch("PAYMENT_EXPORT"), JSON.generate(direct: direct_args, conditional: args,
-      open_content: content, receipts: receipts))
+      open_content: content, other: other_args, receipts: receipts))
   end
   puts "payment: #{@count} assertions passed"
 end

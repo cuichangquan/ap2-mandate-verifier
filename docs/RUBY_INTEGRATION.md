@@ -223,3 +223,137 @@ currently authorize execution? Did the processor execute? Is the Receipt
 authentic? What result does it report?** A Success report alone is not settlement
 proof. [Payment acceptance](PAYMENT_ACCEPTANCE.md) defines the API/storage
 contract and remaining durability limits.
+
+## 6. Receipts from another SDK: preserve the original transaction
+
+The scoped 1.x verifier binds a Payment Receipt to the exact final Closed
+SD-JWT wire (including its trailing `~` and any disclosures), not just the
+compact JWT. The pinned AP2 v0.2.0 specification describes the `sd_hash`
+calculation. The processor example in the official Python SDK instead hashes
+`MandateClient.get_closed_mandate_jwt(chain)` without disclosures or `~`.
+[Issue #405](https://github.com/google-agentic-commerce/AP2/issues/405) /
+[PR #406](https://github.com/google-agentic-commerce/AP2/pull/406) discuss this;
+the proposed change is not the adopted baseline. The Python A2A processor sample
+returns an unsigned model in a DataPart; the signed MCP sample uses the same
+reference calculation. Our tests use signed synthetic claims with a controlled
+issuer, ID and time, not drop-in A2A/MCP sample execution. Error is an additional
+helper test, not that sample's literal Success-only output. The checkout test already
+covers the corresponding Checkout Receipt boundary.
+
+| Same synthetic Receipt issuer/key/time/ID and outcome | Expected Ruby result |
+| --- | --- |
+| Reference = SHA-256/base64url of original final Closed SD-JWT | Verified; reported Success/Error preserved |
+| Only reference changed to hash of the final compact JWT | Rejected, neither reported Success nor Error |
+| Authentic Receipt for a separate signed Checkout/Payment and payment ID | Verified against its own context, rejected against the first |
+
+`receipt_reference_mismatch` is not proof that the sender used the compact-JWT
+method: issuer and payment-ID mismatches use the same reason. Compare the
+saved exact wire, trusted issuer/key, expected payment ID and receipt window;
+ask the issuer to confirm its reference construction. The Python generated
+Receipt model's default serialization can also include null optional fields;
+do not confuse a profile-shape failure with a reference failure. Keep verification
+strict, do not normalize/re-sign the original or automatically try the other
+hash. Query the **original saved processor key**, not a value supplied by the
+Receipt, and preserve unresolved state if that authenticated query is unavailable.
+Do not print raw signed wires, keys, IDs, hashes or processor responses into
+application logs. See [Payment diagnostics](DIAGNOSTICS.md).
+
+### Repeatable reference comparison
+
+From the updated source checkout with the pinned dependencies (including the optional
+sqlite3 2.10.2 test driver) and supported Ruby 3.4.12/3.4.13 or 4.0.9/4.0.10:
+
+```sh
+out=$(mktemp -d)
+PAYMENT_EXPORT="$out/ruby.json" ruby -Ilib test/payment_test.rb
+ruby -Ilib test/ruby_integration_test.rb
+```
+
+The Ruby test's signed compact-JWT comparison is a **local reproduction** of
+the algorithm, not execution of the Python sample. For the real SDK helper
+comparison, mount the official AP2 source at `/official`, pin it to
+`b4587ac1d055888a73b4b21750973cffba961793` (v0.2.0), use an isolated Python
+3.11+ environment with its declared dependencies and jsonschema installed,
+and give both offline containers access to the temporary synthetic output:
+
+```sh
+# Python environment (repository mounted, SDK at /official)
+PYTHONPATH=/official/code/sdk/python python test/payment_interop.py "$out/ruby.json" "$out/python.json"
+# Ruby environment
+ruby -Ilib test/payment_interop_driver.rb "$out/python.json"
+```
+
+The Python fixture computes the actual reference with the published SDK
+helper, signs the paired claims with fresh synthetic ES256 keys and independently
+checks signatures. The Ruby driver verifies the Direct, conditional and separate
+transaction Mandates through their Checkout contexts, and checks all four
+mode/outcome combinations for reference mismatch, model serialization (alone
+and combined with the sample reference) and separate transaction rejection. This does not run the network processor sample
+or perform settlement. Remove the temporary fixture output when done.
+The runtime and reference algorithm are unchanged. Ordinary Payment compares
+approved payment instruments as whole objects, including type, and rejects
+unknown fields; the tests cover signed same-ID/different-type and extra-field
+variants. No proposal-specific instrument extension is accepted by this change.
+
+## 7. Success is not proof of the amount actually settled
+
+The Payment Receipt schema contains no settled amount or currency. The new
+source companion uses one approved 300 USD **minor-unit** Payment, one authentic
+Success Receipt, and several independent mock read-only PSP query responses.
+Run the script from the updated checkout using a clean Ruby 3.4/4.0
+environment containing the public Gem 1.7.0:
+
+```sh
+gem install ap2_mandate_verifier -v 1.7.0
+ruby examples/integration/payment_receipt_settlement.rb
+# From the source checkout instead of the installed Gem:
+ruby -Ilib examples/integration/payment_receipt_settlement.rb
+```
+
+The companion requires updated source (not shipped in the existing public
+archive); the unmodified public Gem can verify the same fixture. The existing
+published-guide CI lane remains pinned to 1.6.0; 1.7.0 is verified separately. JSON reports
+`sdk_load` and `sdk_version` so the actual route is visible. In every row
+`verified=true` and `payment_succeeded=true` report the **same authentic
+Success Receipt**. The independent Host judgment `app_settlement` varies:
+
+| Independent mock query response | Host judgment |
+| --- | --- |
+| Original payment settled, 300 USD minor units | `match` |
+| Original payment settled, 350 USD minor units or 300 EUR minor units | `mismatch` |
+| Unavailable, different payment ID, pending, or noninteger amount | `hold` |
+
+The expected amount and currency are in the protected order, not taken from
+a Receipt. The mock ledger literals are independent of those expectations.
+Neither mismatch nor hold can complete a transaction or authorize payment
+redispatch; requery the original protected key and escalate where necessary.
+No real processor is contacted and there is no dispatch operation in this example.
+
+### Local verification record (2026-12-26)
+
+Base main `231057907902489d5a3b06ef96a066c4dc28b4e0` plus the tests and
+example on this checkout; Linux arm64 Docker, runtime networking disabled.
+The pinned official SDK source above was used with Python 3.11.2 and
+cryptography 46.0.5, jwcrypto 1.5.6, pydantic 2.12.5, sd-jwt 0.10.4 and
+jsonschema 4.26.0. The relevant upstream source files are unchanged at
+AP2 main `e1ea56db72a6385bce3e5c1112b3a56ce60acb43` (source comparison).
+The public 1.7.0 archive (208,384 bytes; SHA-256
+`2a3da0706313fd6ef6bf05dd0aed2f05899a5690b42568b3ebd814b41ad17140`)
+was installed separately in clean containers with the pinned Ruby dependencies.
+
+| Ruby | Load route | Payment | Integration | Actual SDK interop driver | Settlement example |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3.4.13 | Source | PASS 179 assertions | PASS 456 checks, 94 processes | PASS | PASS 7 rows |
+| 4.0.10 | Source | PASS 179 assertions | PASS 456 checks, 94 processes | PASS | PASS 7 rows |
+| 3.4.13 | Public 1.7.0 | PASS 179 assertions | PASS 537 checks, 94 processes | PASS | PASS 7 rows |
+| 4.0.10 | Public 1.7.0 | PASS 179 assertions | PASS 537 checks, 94 processes | PASS | PASS 7 rows |
+
+Each Python lane generated signed fixtures from the Ruby source export; both
+source and installed-Gem drivers verified the same Python output for each
+Ruby version. All four clean reference/outcome combinations were accepted,
+all 20 distinct negative checks (five per mode/outcome) rejected with the
+expected diagnostic category and no reported outcome, and the separate
+transaction passed only in its own context. The local test is separate from
+the existing CI workflow, which does not invoke the Python interop script.
+No actual PSP or real Issuer connection was attempted. The findings do not
+require a Gem release or a compatibility fallback.
