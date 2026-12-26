@@ -206,3 +206,125 @@ CLIは完了したコマンドごとにJSON要約を出力します。正常系�
 **Mandateの検証成功、アプリの現在の実行許可、processorの実行有無、Receiptの真正性、
 Receiptが報告する結果**を分けて判断します。Success通知だけでは精算を証明しません。
 API・保存契約と永続化の限界は[Payment受理・復旧仕様](PAYMENT_ACCEPTANCE.md)を参照してください。
+
+## 6. 他SDKのReceiptが照合できないとき
+
+1.xの固定profileは、最終Closed SD-JWTの原文（末尾の `~` と開示情報を含む）を
+ハッシュ化します。固定AP2 v0.2.0仕様は `sd_hash` と同じ方法を記載していますが、
+公式Python SDKのprocessorサンプルは `MandateClient.get_closed_mandate_jwt(chain)`
+が返す最終JWT部分だけをハッシュ化しています。
+[Issue #405](https://github.com/google-agentic-commerce/AP2/issues/405) /
+[PR #406](https://github.com/google-agentic-commerce/AP2/pull/406) はこの差を議論しています。
+A2Aサンプルは署名JWTではなくモデルをDataPartで返し、署名付きMCPサンプルも
+同じ参照値の計算を使います。本検証はissuer・ID・時刻を固定した合成署名claimsで
+比較し、サンプル全体の直接利用を検証するものではありません。Errorはhelper比較の追加例で、
+Successのみを返すサンプルそのものの出力ではありません。提案を採用済み仕様として扱わず、
+Checkoutについても既存テストの拒否境界を維持します。
+
+| 同じ合成issuer・鍵・時刻・payment ID・結果で比較 | Rubyで期待する結果 |
+| --- | --- |
+| 最終Closed SD-JWT全原文のSHA-256/base64url | 検証成功。報告されたSuccess／Errorを返す |
+| 参照値だけ最終JWT部分のハッシュに変更 | 拒否。Success／Errorとして扱わない |
+| 別の署名済みCheckout／Payment・payment IDの真正なReceipt | 自身の取引では検証成功、元取引では拒否 |
+
+`receipt_reference_mismatch` は参照方式を特定する理由ではありません。
+issuer・payment IDの不一致でも同じ理由になります。保護された最初の署名原文、
+信頼するissuerと鍵、期待するpayment ID、検証時間窓を確認し、発行者に参照値の
+計算方法を確認してください。Pythonの生成Receiptモデルは既定のシリアライズで
+未使用のnull項目を含むこともあり、形状エラーと参照エラーを混同しないでください。
+
+最初の原文の正規化・再署名や別方式の自動再試行による受理はしません。
+Receiptで受け取ったIDではなく**保存済みの元processor key**で認証済みPSP照会を行い、
+照会不能なら未確定のまま保持します。業務ログには署名原文・鍵・ID・ハッシュ・PSP応答を
+そのまま出力しないでください。[診断](DIAGNOSTICS.ja.md)も参照してください。
+
+### 手元で比較する
+
+更新後のソースcheckoutで、固定依存（テスト用sqlite3 2.10.2を含む）と
+対応Ruby 3.4.12／3.4.13または4.0.9／4.0.10を使用します。
+
+```sh
+out=$(mktemp -d)
+PAYMENT_EXPORT="$out/ruby.json" ruby -Ilib test/payment_test.rb
+ruby -Ilib test/ruby_integration_test.rb
+```
+
+Rubyテストは、署名付きのJWT部分ハッシュを**ローカルで再現**するもので、
+Pythonサンプル実行ではありません。SDKのhelper自体も比較する場合は、公式AP2
+v0.2.0 `b4587ac1d055888a73b4b21750973cffba961793` を `/official` にmountし、
+その依存とjsonschemaを導入した隔離Python 3.11以降環境を使います。両コンテナに
+一時合成出力を渡し、実行時通信は不要です。
+
+```sh
+# Python環境（リポジトリをmountし、公式SDKは/official）
+PYTHONPATH=/official/code/sdk/python python test/payment_interop.py "$out/ruby.json" "$out/python.json"
+# Ruby環境
+ruby -Ilib test/payment_interop_driver.rb "$out/python.json"
+```
+
+Pythonは実SDKのhelperで参照値を計算し、新しい合成ES256鍵で署名し、
+署名の妥当性も独立確認します。RubyはDirect・条件付き・別取引をCheckoutに
+結び付けて検証し、4つのmode/outcomeで参照・null項目（単独およびサンプル参照との組合せ）・別取引の拒否を検査します。
+外部processorサンプル全体の実行や実決済ではありません。終了後は一時fixtureを
+削除してください。1.xの参照方式と実行時コードは変更していません。
+
+通常Paymentは許可された支払い手段をtypeを含むオブジェクト全体で比較し、未知項目を
+拒否します。同じIDでtypeが異なる署名済み入力と余分な項目をテストで確認します。
+提案中の支払い手段拡張は先行受理しません。
+
+## 7. 正しいSuccess通知でも実精算額は別に確認する
+
+Payment Receiptスキーマには実際の精算額・通貨のフィールドがありません。
+このソース例は、300 USD **最小通貨単位**（3 USD）の承認、真正なSuccess Receipt 1件、
+独立した模擬PSP照会応答を使います。更新後checkoutから、公開Gem 1.7.0を
+インストールしたクリーンなRuby 3.4／4.0環境で実行できます。
+
+```sh
+gem install ap2_mandate_verifier -v 1.7.0
+ruby examples/integration/payment_receipt_settlement.rb
+# インストール済みGemでなくソース本体を検証する場合
+ruby -Ilib examples/integration/payment_receipt_settlement.rb
+```
+
+新規例は更新後ソースが必要です（既存公開Gemの同梱物には含まれません）。
+Gem本体は公開1.7.0のまま使えます。既存の公開ガイドCIは1.6.0固定のままであり、
+1.7.0は別途検証します。出力の `sdk_load`／`sdk_version` で
+経路を確認できます。各行の `verified=true`、`payment_succeeded=true` は**同一の
+真正なSuccess Receiptが報告する結果**であり、アプリ側の `app_settlement` は別です。
+
+| 独立した模擬照会結果 | アプリの判断 |
+| --- | --- |
+| 元取引が精算済み、300 USD最小単位 | `match` |
+| 元取引が精算済み、350 USDまたは300 EUR最小単位 | `mismatch` |
+| 照会不能、別payment ID、処理中、金額が整数でない | `hold` |
+
+期待金額・通貨は保護された承認済み注文から取得し、Receiptから推測しません。
+模擬PSPの応答はその期待値から生成せず、独立した値として与えています。
+不一致や保留で完了扱いにしたり再決済したりせず、元keyを再照会し運用判断に
+引き継ぎます。実PSPへ接続せず、この例には決済実行処理もありません。
+
+### ローカル検証記録（2026-12-26）
+
+ベースmainは `231057907902489d5a3b06ef96a066c4dc28b4e0`。この変更後checkoutを
+Linux arm64 Dockerで検証し、実行時通信を無効化しました。公式SDKは上記固定sourceと
+Python 3.11.2、cryptography 46.0.5、jwcrypto 1.5.6、pydantic 2.12.5、
+sd-jwt 0.10.4、jsonschema 4.26.0を使用しました。関連する上流ファイルはAP2 main
+`e1ea56db72a6385bce3e5c1112b3a56ce60acb43`と同一の内容です（ソース照合）。
+公開Gem 1.7.0は208,384 bytes、SHA-256
+`2a3da0706313fd6ef6bf05dd0aed2f05899a5690b42568b3ebd814b41ad17140` と一致し、
+固定Ruby依存を使うクリーンなコンテナへ別途インストールしました。
+
+| Ruby | 使用経路 | Payment | Integration | 実SDK相互運用driver | 精算照合例 |
+| --- | --- | --- | --- | --- | --- |
+| 3.4.13 | ソース | PASS 179確認 | PASS 456確認、94プロセス | PASS | PASS 7行 |
+| 4.0.10 | ソース | PASS 179確認 | PASS 456確認、94プロセス | PASS | PASS 7行 |
+| 3.4.13 | 公開1.7.0 | PASS 179確認 | PASS 537確認、94プロセス | PASS | PASS 7行 |
+| 4.0.10 | 公開1.7.0 | PASS 179確認 | PASS 537確認、94プロセス | PASS | PASS 7行 |
+
+各Python laneはRubyソースのexportから署名済みfixtureを生成しました。
+各Ruby版のソース経路と公開Gem経路は同じPython出力を検証しています。
+正常な参照とmode/outcomeの4組は受理し、20件の負例（各組5件）は期待する
+診断分類で拒否し、結果を返しません。別取引は自身の文脈でのみ受理されます。
+これはPython相互運用scriptを実行しない既存CIとは別のローカル検証です。
+実PSP・実Issuerとの接続は行っていません。今回の結果によりGemの再公開や
+互換性fallbackは必要ありません。
