@@ -220,7 +220,7 @@ For the explicit selective Checkout profile, Evidence `original_root_graph_closu
 
 `PaymentAcceptance::Service` takes a transactional `store:` adapter. `accept` invokes existing raw verifiers then atomically checks an enrolled protected occurrence and reserves it; `start` requires fresh raw verification and exact first signed wires before fenced CAS. `finish`, `unknown`, `lookup` and `reconcile` retain first-wire/Receipt/processor-key bindings and never automatically release or reissue a Ticket. No existing verifier result is reinterpreted as Host ALLOW.
 
-`SQLiteStore.create(path:)` explicitly initializes once; `new(path:)` opens an existing supported database and requires optional `sqlite3 = 2.10.2`. Base runtime dependencies remain unchanged. `authorize!` and `revoke!` are protected Host operations, never request-derived approval flags. See [all parameters, states, adapter guarantees, supported reuse and recovery limits](PAYMENT_ACCEPTANCE.md).
+`SQLiteStore.create(path:)` explicitly initializes once; `new(path:)` opens an existing supported database and requires the optional exact driver (`sqlite3 = 2.10.2` on Ruby 3.4/4.0; `2.12.0` on Ruby 4.1 in the 1.8.0 candidate). Base runtime dependencies remain unchanged. `authorize!` and `revoke!` are protected Host operations, never request-derived approval flags. See [all parameters, states, adapter guarantees, supported reuse and recovery limits](PAYMENT_ACCEPTANCE.md).
 
 ## 1.6.0 candidate: bounded JPY/ON_DEMAND recurrence
 

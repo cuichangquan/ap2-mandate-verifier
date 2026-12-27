@@ -1,5 +1,6 @@
 # frozen_string_literal: true
-gem "sqlite3", "= 2.10.2"
+require "ap2_mandate_verifier"
+gem "sqlite3", "= #{AP2MandateVerifier::PaymentAcceptance::SQLiteStore::DRIVER_VERSION}"
 require "sqlite3"
 module RubyIntegration
   # Separate mock processor ledger: a committed row IS the synthetic side effect.

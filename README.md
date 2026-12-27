@@ -10,6 +10,12 @@ No Rails dependency. **Verification success is not purchase or payment success; 
 
 **Platforms:** MRI 3.4.12 / 4.0.9. Existing native published-Gem checks cover **1.6.0** on Linux ARM64/AMD64, macOS Intel/Apple Silicon and Windows Server 2022 X64, not the new CLI. See [platform evidence and reproduction](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md) and the separate [1.6.1 Linux publication checks](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/POST_RELEASE_161.md). Rails demo compatibility is separate.
 
+## Ruby 4.1 support (1.8.0 release candidate)
+
+The 1.8.0 candidate targets MRI **3.4, 4.0 and 4.1**. Its RubyGems resolution interval is `>= 3.4.12, < 4.2`. The existing published 1.7.1 remains limited to `< 4.1`; Ruby 4.1 users need the verified 1.8.0 candidate or its eventual published release. No API, signed format or authorization semantics change. The supported patch/OS combinations and optional SQLite evidence are separately recorded in [platform support](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md). The version range alone is not a test result. The optional SQLite adapter keeps `sqlite3 = 2.10.2` on Ruby 3.4/4.0 and requires `sqlite3 = 2.12.0` on Ruby 4.1. No SQLite driver is required for core verification. Existing applications on older Ruby versions need no SQLite-pin change.
+
+For the exact candidate file supplied by the maintainer, use `gem install ./ap2_mandate_verifier-1.8.0.gem` in an isolated supported Ruby environment. Verify its SHA-256 against the candidate report first. For Bundler, use the exact version `1.8.0` and a local Gem cache containing the verified archive and compatible pinned dependencies; do not install from a source overlay. The published examples below retain their original version and evidence until the owner releases 1.8.0.
+
 ## Start here
 
 ### Verify order quantities with Docker
@@ -110,7 +116,7 @@ Evidence. [Exact APIs and result/error conventions](docs/PUBLIC_API.md).
 
 ## Install and support
 
-Formal support: **MRI 3.4.12 and 4.0.9**. For this walkthrough use
+Published 1.7.1 support: **MRI 3.4.12 and 4.0.9**. The 1.8.0 candidate target is described above. For this published-version walkthrough use
 `gem "ap2_mandate_verifier", "= 1.7.1"` in a Gemfile. Applications following stable
 1.x may use `"~> 1.0"` and review lockfile updates. `~> 0.8.0` excludes 1.x;
 [upgrade notes](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md) retain the compatibility details.

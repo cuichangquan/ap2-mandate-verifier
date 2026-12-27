@@ -52,7 +52,7 @@ The budget is cumulative across the agreement, not reset each month. Count and a
 
 ## Current authority and atomic state
 
-`LongSQLiteStore` uses an explicit new **schema3** with the optional existing`sqlite3=2.10.2` driver. Normal startup opens an existing protected database; missing/corrupt/wrong schema has no repair/reset/memory fallback. Schema1/2 stores reject long profiles, and do not auto-upgrade or migrate.
+`LongSQLiteStore` uses an explicit new **schema3** with the optional exact SQLite driver (`2.10.2` on Ruby 3.4/4.0, `2.12.0` on Ruby 4.1 for the 1.8.0 candidate). Normal startup opens an existing protected database; missing/corrupt/wrong schema has no repair/reset/memory fallback. Schema1/2 stores reject long profiles, and do not auto-upgrade or migrate.
 
 Initial enrollment pins immutable agreement bounds, full Checkout and Payment economic terms, authority principal identities/purposes/tenant, limits and windows. Stable tenant/merchant/consent/period/operation/order IDs come from authenticated business state, never client retry UUIDs or wire hashes. A new client-generated consent ID is not evidence of a new authorization. The same signed Root cannot enroll another merchant/consent in that tenant; alias tombstones survive revocation/replacement.
 

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 require_relative "runtime_dependencies"
-$LOAD_PATH.unshift(File.expand_path("../lib", __dir__))
+$LOAD_PATH.unshift(File.expand_path("../lib", __dir__)) unless ENV["AP2_INSTALLED"] == "1"
 require "ap2_mandate_verifier"
 require "tmpdir"
 require "stringio"

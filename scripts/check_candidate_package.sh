@@ -1,10 +1,10 @@
 #!/bin/sh
-# Run in an isolated Linux container. Build once, then pass the same Gem to both MRI runs.
+# Run in an isolated Linux container against the one verified candidate archive.
 set -eu
 # Candidate-only API assertions are mandatory here; published 1.6.0 runs keep the legacy suite.
 export AP2_PAYMENT_DIAGNOSTICS_TESTS=1
 # Candidate expectation is independent of the public 1.6.0 baseline jobs.
-export AP2_GEM_VERSION=1.7.1
+export AP2_GEM_VERSION=1.8.0
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out_dir=${1:?output directory required}
 artifact=${2:?absolute candidate Gem path required}
@@ -118,3 +118,44 @@ GEM_HOME="$work_dir/installed" GEM_PATH="$work_dir/installed:$dependency_path" A
   AP2_EXAMPLES_ROOT="$work_dir/installed/gems/ap2_mandate_verifier-$AP2_GEM_VERSION/examples" \
   ruby "$source_dir/test/ruby_integration_test.rb" > "$out_dir/ruby-integration-installed.log"
 cat "$out_dir/ruby-integration-installed.log"
+
+for suite in payment_acceptance_restart payment_revocation_host; do
+  GEM_HOME="$work_dir/installed" GEM_PATH="$work_dir/installed:$dependency_path" AP2_INSTALLED=1 \
+    ruby -r "$source_dir/test/runtime_dependencies.rb" "$source_dir/test/${suite}_test.rb" > "$out_dir/${suite}-installed.log"
+  cat "$out_dir/${suite}-installed.log"
+done
+
+# Normal offline Bundler install, with no source path or optional SQLite in
+# the Gemfile. Cache the same archive and independently hash-pinned runtime
+# dependency archives; Bundler resolves and installs into a fresh bundle path.
+mkdir -p "$work_dir/bundle/vendor/cache"
+cp "$artifact" "$work_dir/bundle/vendor/cache/ap2_mandate_verifier-$AP2_GEM_VERSION.gem"
+ruby -r "$source_dir/test/runtime_dependencies.rb" -r digest -r fileutils -e '
+  hashes = File.readlines(ARGV.fetch(0)).map(&:split).to_h.invert
+  %w[json jwt base64 openssl digest].each do |name|
+    cache = Gem.loaded_specs.fetch(name).cache_file
+    expected = hashes.fetch(File.basename(cache))
+    abort "Dependency cache hash mismatch: #{name}" unless Digest::SHA256.file(cache).hexdigest == expected
+    FileUtils.cp(cache, ARGV.fetch(1))
+  end
+' "$source_dir/.github/native-gems.sha256" "$work_dir/bundle/vendor/cache"
+cat > "$work_dir/bundle/Gemfile" <<'RUBY'
+source "https://rubygems.org"
+gem "ap2_mandate_verifier", "= 1.8.0"
+RUBY
+(
+  cd "$work_dir/bundle"
+  export BUNDLE_GEMFILE="$work_dir/bundle/Gemfile" BUNDLE_APP_CONFIG="$work_dir/bundle/.bundle"
+  export BUNDLE_PATH="$work_dir/bundle/install" BUNDLE_DISABLE_SHARED_GEMS=true
+  bundle _4.0.20_ install --local
+  bundle _4.0.20_ exec ruby -e '
+    require "ap2_mandate_verifier"
+    abort "unexpected SQLite or Rails" unless Gem::Specification.find_all_by_name("sqlite3").empty? && !defined?(SQLite3) && !defined?(Rails)
+  '
+  bundle _4.0.20_ exec ruby "$source_dir/test/packaged_gem_test.rb" \
+    "$source_dir/research/stage15/results/R3/INPUTS.json" \
+    "$source_dir/research/stage15_linux/EXPECTED.json" \
+    "$out_dir/package.json" "$source_dir"
+) > "$out_dir/bundler-installed.log" 2>&1 || { cat "$out_dir/bundler-installed.log" >&2; exit 1; }
+cat "$out_dir/bundler-installed.log"
+echo 'PASS offline Bundler install of identical candidate without SQLite'

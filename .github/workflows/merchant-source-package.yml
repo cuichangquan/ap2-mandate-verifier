@@ -9,6 +9,15 @@ on:
       - 'scripts/check_runtime.rb'
       - 'scripts/check_candidate_package.sh'
       - 'ap2_mandate_verifier.gemspec'
+      - 'Gemfile'
+      - 'Gemfile.lock'
+      - 'scripts/candidate_transfer.py'
+      - 'scripts/check_native_candidate.rb'
+      - 'examples/payment.rb'
+      - 'examples/selective_payment.rb'
+      - 'examples/direct_checkout.rb'
+      - 'examples/multi_item_checkout.rb'
+      - 'examples/input_builder.rb'
       - 'README.md'
       - 'README.ja.md'
       - 'examples/merchant_signing.rb'
@@ -50,14 +59,81 @@ concurrency:
   group: merchant-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  candidate:
+    if: github.repository == 'cuichangquan/ap2-mandate-verifier' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      product: ${{ steps.scope.outputs.product }}
+      sha: ${{ steps.pack.outputs.candidate_sha }}
+      bytes: ${{ steps.pack.outputs.candidate_bytes }}
+      parts: ${{ steps.pack.outputs.candidate_parts }}
+      head: ${{ steps.pack.outputs.head }}
+      tree: ${{ steps.pack.outputs.tree }}
+      epoch: ${{ steps.pack.outputs.epoch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Identify candidate-affecting changes and exact release branch
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RELEASE_SCOPE: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/ap2-release-1.8.0-20261227' }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths"
+          if [[ "$RELEASE_SCOPE" == true ]] || grep -Eq '^(lib/|test/|examples/([^/]+\.rb$|integration/)|ap2_mandate_verifier\.gemspec$|Gemfile(\.lock)?$|scripts/(check_ruby_compatibility\.sh|check_runtime\.rb|check_candidate_package\.sh|check_sdk_platform\.rb|check_native_published\.rb|check_published_guides\.rb|check_native_candidate\.rb|candidate_transfer\.py|check_official_interop\.sh)$|\.github/(workflows/merchant-source-package\.yml|merchant-ci\.Dockerfile|published-guides\.Dockerfile|interop-ci\.Dockerfile|interop-python-requirements\.lock|native-gems\.sha256)$)' "$RUNNER_TEMP/changed-paths"; then
+            echo 'product=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'product=false' >> "$GITHUB_OUTPUT"
+            echo 'NOT_RUN candidate build: documentation-only change; historical published checks continue'
+          fi
+      - name: Build one deterministic candidate archive
+        if: steps.scope.outputs.product == 'true'
+        id: pack
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          tree=$(git rev-parse 'HEAD^{tree}')
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]]
+          epoch=$(git show -s --format=%ct "$HEAD_SHA")
+          [[ "$epoch" =~ ^[0-9]+$ ]]
+          export SOURCE_DATE_EPOCH="$epoch"
+          evidence="$RUNNER_TEMP/candidate-build"
+          mkdir "$evidence"
+          timeout 300 docker build --platform linux/amd64 --build-arg RUBY_VERSION=4.0.10 \
+            -t ap2-merchant-ci -f .github/merchant-ci.Dockerfile .github
+          docker run --rm --network=none --cpus=2 --memory=768m --pids-limit=128 \
+            -e SOURCE_DATE_EPOCH -v "$GITHUB_WORKSPACE:/src:ro" -v "$evidence:/out" \
+            ap2-merchant-ci sh -c 'set -eu
+              test "$(ruby -e "print RUBY_VERSION")" = 4.0.10
+              gem build ap2_mandate_verifier.gemspec --output /out/candidate.gem
+              gem build ap2_mandate_verifier.gemspec --output /out/rebuilt.gem
+              cmp /out/candidate.gem /out/rebuilt.gem
+              rm /out/rebuilt.gem'
+          echo "head=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "epoch=$epoch" >> "$GITHUB_OUTPUT"
+          python3 scripts/candidate_transfer.py pack "$evidence/candidate.gem"
+
   source-package:
+    needs: candidate
     if: github.repository == 'cuichangquan/ap2-mandate-verifier' && !github.event.repository.private
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.4.13', '4.0.10']
+        ruby: ['3.4.13', '4.0.10', '4.1.0']
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         include:
           - runner: ubuntu-24.04
@@ -81,49 +157,100 @@ jobs:
             *) echo 'STOP: unexpected Docker server architecture'; exit 1 ;;
           esac
           echo "Native Linux runner=${{ matrix.runner }} machine=$(uname -m) Ruby=${{ matrix.ruby }}"
-      - name: Identify product changes without rebuilding published documentation
-        id: scope
+      - name: Store candidate transfer chunks 00-01
+        if: needs.candidate.outputs.product == 'true'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AP2_CANDIDATE_PART_00: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[0] }}
+          AP2_CANDIDATE_PART_01: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[1] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 0
+      - name: Store candidate transfer chunks 02-03
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_02: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[2] }}
+          AP2_CANDIDATE_PART_03: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[3] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 2
+      - name: Store candidate transfer chunks 04-05
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_04: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[4] }}
+          AP2_CANDIDATE_PART_05: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[5] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 4
+      - name: Store candidate transfer chunks 06-07
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_06: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[6] }}
+          AP2_CANDIDATE_PART_07: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[7] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 6
+      - name: Store candidate transfer chunks 08-09
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_08: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[8] }}
+          AP2_CANDIDATE_PART_09: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[9] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 8
+      - name: Store candidate transfer chunks 10-11
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_10: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[10] }}
+          AP2_CANDIDATE_PART_11: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[11] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 10
+      - name: Store candidate transfer chunks 12-13
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_12: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[12] }}
+          AP2_CANDIDATE_PART_13: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[13] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 12
+      - name: Store candidate transfer chunks 14-15
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_14: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[14] }}
+          AP2_CANDIDATE_PART_15: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[15] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 14
+      - name: Restore the exact one-build candidate
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_TREE: ${{ needs.candidate.outputs.tree }}
+          AP2_CANDIDATE_SHA: ${{ needs.candidate.outputs.sha }}
+          AP2_CANDIDATE_BYTES: ${{ needs.candidate.outputs.bytes }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
-          epoch=$(git show -s --format=%ct "$HEAD_SHA")
-          [[ "$epoch" =~ ^[0-9]+$ ]]
-          echo "candidate_epoch=$epoch" >> "$GITHUB_OUTPUT"
-          git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths"
-          if grep -Eq '^(examples/conditional_checkout\.rb$|examples/ruby_integration\.rb$|examples/integration/|examples/long_payment(_acceptance)?\.rb$|examples/recurring_payment\.rb$|examples/payment_acceptance\.rb$|examples/payment_policy\.rb$|examples/selective_checkout(_payment)?\.rb$|lib/|test/|ap2_mandate_verifier\.gemspec$|scripts/check_ruby_compatibility\.sh$|scripts/check_runtime\.rb$|scripts/check_candidate_package\.sh$|scripts/check_sdk_platform\.rb$|\.github/workflows/merchant-source-package\.yml$|\.github/merchant-ci\.Dockerfile$|\.github/interop-ci\.Dockerfile$|\.github/interop-python-requirements\.lock$|scripts/check_official_interop\.sh$)' "$RUNNER_TEMP/changed-paths"; then
-            echo 'product=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'product=false' >> "$GITHUB_OUTPUT"
-          fi
-      - name: Build isolated pinned Ruby dependencies
-        if: steps.scope.outputs.product == 'true'
-        run: docker build --platform linux/${{ matrix.docker_arch }} --build-arg RUBY_VERSION=${{ matrix.ruby }} -t ap2-merchant-ci -f .github/merchant-ci.Dockerfile .github
-      - name: Source regression and ordinary candidate installation
-        if: steps.scope.outputs.product == 'true'
-        env:
-          SOURCE_DATE_EPOCH: ${{ steps.scope.outputs.candidate_epoch }}
-        shell: bash
-        run: |
-          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = "$AP2_CANDIDATE_TREE"
           mkdir "$RUNNER_TEMP/merchant-evidence"
+          python3 scripts/candidate_transfer.py restore "$RUNNER_TEMP/merchant-evidence/candidate.gem" "$RUNNER_TEMP/ap2-candidate-parts"
+      - name: Build isolated pinned Ruby dependencies
+        if: needs.candidate.outputs.product == 'true'
+        run: docker build --platform linux/${{ matrix.docker_arch }} --build-arg RUBY_VERSION=${{ matrix.ruby }} -t ap2-merchant-ci -f .github/merchant-ci.Dockerfile .github
+      - name: Source regression and identical candidate installation
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_SHA: ${{ needs.candidate.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/merchant-evidence"
+          test "$(sha256sum "$evidence/candidate.gem" | cut -d ' ' -f 1)" = "$AP2_CANDIDATE_SHA"
           docker run --rm --network=none --cpus=2 --memory=768m --pids-limit=128 \
-            -e EXPECTED_MACHINE=${{ matrix.machine }} -e SOURCE_DATE_EPOCH \
-            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/merchant-evidence:/out" \
-            ap2-merchant-ci sh -c '
+            -e EXPECTED_MACHINE=${{ matrix.machine }} -e EXPECTED_RUBY=${{ matrix.ruby }} \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$evidence:/out" \
+            -v "$evidence/candidate.gem:/candidate.gem:ro" ap2-merchant-ci sh -c '
               set -eu
               test "$(uname -m)" = "$EXPECTED_MACHINE"
+              test "$(ruby -e "print RUBY_VERSION")" = "$EXPECTED_RUBY"
               timeout 300 sh scripts/check_ruby_compatibility.sh /out/source
-              gem build ap2_mandate_verifier.gemspec --output /out/candidate.gem
-              timeout 300 sh scripts/check_candidate_package.sh /out/package /out/candidate.gem
+              timeout 420 sh scripts/check_candidate_package.sh /out/package /candidate.gem
               cat /out/package/merchant-installed.json
             '
+          test "$(sha256sum "$evidence/candidate.gem" | cut -d ' ' -f 1)" = "$AP2_CANDIDATE_SHA"
       - name: Fetch pinned official AP2 SDK source
-        if: steps.scope.outputs.product == 'true' && matrix.docker_arch == 'amd64'
+        if: needs.candidate.outputs.product == 'true' && matrix.docker_arch == 'amd64'
         shell: bash
         run: |
           set -euo pipefail
@@ -135,14 +262,14 @@ jobs:
           git -C "$official" checkout --detach FETCH_HEAD
           test "$(git -C "$official" rev-parse HEAD)" = "$pin"
       - name: Build pinned offline interop environment
-        if: steps.scope.outputs.product == 'true' && matrix.docker_arch == 'amd64'
+        if: needs.candidate.outputs.product == 'true' && matrix.docker_arch == 'amd64'
         shell: bash
         run: |
           set -euo pipefail
           timeout 300 docker build --platform linux/amd64 -t ap2-official-interop \
             -f .github/interop-ci.Dockerfile .github
       - name: Verify actual official Python SDK and Ruby source both ways
-        if: steps.scope.outputs.product == 'true' && matrix.docker_arch == 'amd64'
+        if: needs.candidate.outputs.product == 'true' && matrix.docker_arch == 'amd64'
         shell: bash
         run: |
           set -euo pipefail
@@ -151,7 +278,8 @@ jobs:
             --tmpfs /tmp:rw,nosuid,nodev,size=64m -e HOME=/tmp \
             -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/ap2-official:/official:ro" \
             ap2-official-interop timeout 300 sh scripts/check_official_interop.sh
-      - name: Verify published Gem guides without Gem build
+      - name: Verify historical published 1.6.0 guides on supported Ruby only
+        if: matrix.ruby != '4.1.0'
         shell: bash
         run: |
           set -euo pipefail
@@ -166,57 +294,19 @@ jobs:
               AP2_INSTALLED=1 timeout 120 ruby test/ruby_integration_test.rb
             '
 
-      # One explicitly scoped release candidate export, using the archive that
-      # already passed the Ruby 4.0.10 candidate lane. No package publication,
-      # artifact-storage charge, secret, or new workflow is involved.
-      - name: Verify identical release candidate on Ruby 3.4 and export audited bytes
-        if: steps.scope.outputs.product == 'true' && matrix.ruby == '4.0.10' && matrix.docker_arch == 'amd64' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/ap2-release-1.7.1-20261227'
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          SOURCE_DATE_EPOCH: ${{ steps.scope.outputs.candidate_epoch }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
-          [[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
-          test "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse "${HEAD_SHA}^{tree}")"
-          evidence="$RUNNER_TEMP/merchant-evidence"
-          candidate="$evidence/candidate.gem"
-          test -s "$candidate"
-          docker run --rm --network=none --cpus=2 --memory=768m --pids-limit=128 \
-            -e SOURCE_DATE_EPOCH -v "$GITHUB_WORKSPACE:/src:ro" -v "$evidence:/out" \
-            ap2-merchant-ci sh -c 'set -eu
-              gem build ap2_mandate_verifier.gemspec --output /out/rebuilt.gem
-              cmp /out/candidate.gem /out/rebuilt.gem
-              rm /out/rebuilt.gem'
-          sha=$(sha256sum "$candidate" | cut -d ' ' -f 1)
-          size=$(stat -c '%s' "$candidate")
-          [[ "$sha" =~ ^[0-9a-f]{64}$ ]]
-          test "$size" -gt 0 && test "$size" -le 524288
-          timeout 300 docker build --platform linux/amd64 --build-arg RUBY_VERSION=3.4.13 \
-            -t ap2-release-ruby34 -f .github/merchant-ci.Dockerfile .github
-          mkdir "$evidence/release-ruby34"
-          docker run --rm --network=none --cpus=2 --memory=768m --pids-limit=128 \
-            -v "$GITHUB_WORKSPACE:/src:ro" -v "$candidate:/candidate.gem:ro" \
-            -v "$evidence/release-ruby34:/out" ap2-release-ruby34 \
-            sh -c 'set -eu
-              test "$(ruby -e "print RUBY_VERSION")" = 3.4.13
-              timeout 300 sh scripts/check_candidate_package.sh /out /candidate.gem'
-          test "$(sha256sum "$candidate" | cut -d ' ' -f 1)" = "$sha"
-          echo "AP2_RELEASE_CANDIDATE source=$HEAD_SHA epoch=$SOURCE_DATE_EPOCH sha256=$sha bytes=$size"
-          echo "AP2_RELEASE_B64_BEGIN"
-          base64 -w 1024 "$candidate" | sed 's/^/AP2_RELEASE_B64 /'
-          echo
-          echo "AP2_RELEASE_B64_END"
+      - name: Record documentation-only Ruby 4.1 lane as intentionally not run
+        if: matrix.ruby == '4.1.0' && needs.candidate.outputs.product == 'false'
+        run: echo 'NOT_RUN Ruby 4.1 candidate (documentation-only); historical 1.6.0 does not support Ruby 4.1'
 
   native-published:
+    needs: candidate
     if: github.repository == 'cuichangquan/ap2-mandate-verifier' && !github.event.repository.private
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        ruby: ['3.4.13', '4.0.10']
+        ruby: ['3.4.13', '4.0.10', '4.1.0']
         runner: [macos-15-intel, macos-15, windows-2022]
         include:
           - runner: macos-15-intel
@@ -224,15 +314,18 @@ jobs:
             cpu: X64
             machine: x86_64
             sqlite: x86_64-darwin
+            python: python3
           - runner: macos-15
             os: macos
             cpu: ARM64
             machine: arm64
             sqlite: arm64-darwin
+            python: python3
           - runner: windows-2022
             os: windows
             cpu: X64
             sqlite: x64-mingw-ucrt
+            python: python
     env:
       AP2_NATIVE_OS: ${{ matrix.os }}
       AP2_NATIVE_CPU: ${{ matrix.cpu }}
@@ -262,11 +355,13 @@ jobs:
           if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') { throw 'Native X64 Windows required' }
           [System.Runtime.InteropServices.RuntimeInformation]::OSDescription
           [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
-      - uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1.343.0, Node.js 24, exact MRI builds
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0, Node.js 24, exact MRI 4.1.0
+        if: matrix.ruby != '4.1.0' || needs.candidate.outputs.product == 'true'
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler: none
       - name: Install hash-pinned published core outside checkout
+        if: matrix.ruby != '4.1.0'
         shell: bash
         run: |
           set -euo pipefail
@@ -287,9 +382,11 @@ jobs:
             fi
           done
       - name: Audit and exercise native published core without SQLite
+        if: matrix.ruby != '4.1.0'
         shell: bash
         run: ruby scripts/check_native_published.rb core
       - name: Install hash-pinned optional native SQLite driver
+        if: matrix.ruby != '4.1.0'
         shell: bash
         run: |
           set -euo pipefail
@@ -299,5 +396,207 @@ jobs:
           ruby -rdigest -e 'expected = File.readlines(ARGV[0]).map(&:split).to_h.invert.fetch(File.basename(ARGV[1])); abort "SQLite SHA mismatch" unless Digest::SHA256.file(ARGV[1]).hexdigest == expected' .github/native-gems.sha256 "$target"
           gem install --local --no-document --ignore-dependencies "$target"
       - name: Exercise optional persistence and published bilingual guides
+        if: matrix.ruby != '4.1.0'
         shell: bash
         run: ruby scripts/check_native_published.rb persistence
+
+      - name: Store candidate transfer chunks 00-01
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_00: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[0] }}
+          AP2_CANDIDATE_PART_01: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[1] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 0
+      - name: Store candidate transfer chunks 02-03
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_02: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[2] }}
+          AP2_CANDIDATE_PART_03: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[3] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 2
+      - name: Store candidate transfer chunks 04-05
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_04: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[4] }}
+          AP2_CANDIDATE_PART_05: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[5] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 4
+      - name: Store candidate transfer chunks 06-07
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_06: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[6] }}
+          AP2_CANDIDATE_PART_07: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[7] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 6
+      - name: Store candidate transfer chunks 08-09
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_08: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[8] }}
+          AP2_CANDIDATE_PART_09: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[9] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 8
+      - name: Store candidate transfer chunks 10-11
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_10: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[10] }}
+          AP2_CANDIDATE_PART_11: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[11] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 10
+      - name: Store candidate transfer chunks 12-13
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_12: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[12] }}
+          AP2_CANDIDATE_PART_13: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[13] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 12
+      - name: Store candidate transfer chunks 14-15
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_14: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[14] }}
+          AP2_CANDIDATE_PART_15: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[15] }}
+        shell: bash
+        run: ${{ matrix.python }} scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 14
+      - name: Restore and install independent native candidate core
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_TREE: ${{ needs.candidate.outputs.tree }}
+          AP2_CANDIDATE_SHA: ${{ needs.candidate.outputs.sha }}
+          AP2_CANDIDATE_BYTES: ${{ needs.candidate.outputs.bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'HEAD^{tree}')" = "$AP2_CANDIDATE_TREE"
+          root="$(ruby -e 'puts File.join(ENV.fetch("RUNNER_TEMP"), "ap2-native-candidate").tr("\\", "/")')"
+          mkdir -p "$root/gems" "$root/archives" "$root/detached"
+          export GEM_HOME="$root/gems" GEM_PATH="$root/gems"
+          artifact="$root/archives/ap2_mandate_verifier-1.8.0.gem"
+          ${{ matrix.python }} scripts/candidate_transfer.py restore "$artifact" "$RUNNER_TEMP/ap2-candidate-parts"
+          for name in json-2.19.9 base64-0.3.0 jwt-3.3.0 openssl-4.0.2 digest-3.2.1; do
+            file="$name.gem"
+            curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 5242880 "https://rubygems.org/downloads/$file" -o "$root/archives/$file"
+            ruby -rdigest -e 'expected = File.readlines(ARGV[0]).map(&:split).to_h.invert.fetch(File.basename(ARGV[1])); abort "Gem SHA mismatch" unless Digest::SHA256.file(ARGV[1]).hexdigest == expected' .github/native-gems.sha256 "$root/archives/$file"
+            if [[ "$name" == openssl-* && "$RUNNER_OS" == macOS ]]; then
+              gem install --local --no-document --ignore-dependencies "$root/archives/$file" -- --with-openssl-dir="$(brew --prefix openssl@3)"
+            else
+              gem install --local --no-document --ignore-dependencies "$root/archives/$file"
+            fi
+          done
+          gem install --local --no-document "$artifact"
+          ruby -r ./test/runtime_dependencies.rb test/package_contents_audit.rb "$artifact" \
+            "$root/extracted" "$root/gems/gems/ap2_mandate_verifier-1.8.0" > "$root/package.json"
+          echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
+          echo "GEM_PATH=$GEM_PATH" >> "$GITHUB_ENV"
+          echo "AP2_CANDIDATE_GEM=$artifact" >> "$GITHUB_ENV"
+          echo "AP2_CANDIDATE_RECORD=$root/package.json" >> "$GITHUB_ENV"
+          echo "AP2_CANDIDATE_SHA=$AP2_CANDIDATE_SHA" >> "$GITHUB_ENV"
+          echo "AP2_GEM_VERSION=1.8.0" >> "$GITHUB_ENV"
+      - name: Exercise identical native candidate core without SQLite
+        if: needs.candidate.outputs.product == 'true'
+        shell: bash
+        run: ruby scripts/check_native_candidate.rb core
+      - name: Install exact optional candidate SQLite driver
+        if: needs.candidate.outputs.product == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$AP2_NATIVE_RUBY" in
+            3.4.*|4.0.*) version=2.10.2 ;;
+            4.1.*) version=2.12.0 ;;
+            *) exit 1 ;;
+          esac
+          file="sqlite3-$version-$AP2_SQLITE_PLATFORM.gem"
+          target="$(dirname "$AP2_CANDIDATE_GEM")/$file"
+          curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 10485760 "https://rubygems.org/downloads/$file" -o "$target"
+          ruby -rdigest -e 'expected = File.readlines(ARGV[0]).map(&:split).to_h.invert.fetch(File.basename(ARGV[1])); abort "SQLite SHA mismatch" unless Digest::SHA256.file(ARGV[1]).hexdigest == expected' .github/native-gems.sha256 "$target"
+          gem install --local --no-document "$target"
+          echo "AP2_CANDIDATE_SQLITE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Exercise identical native candidate SQLite persistence
+        if: needs.candidate.outputs.product == 'true'
+        shell: bash
+        run: ruby scripts/check_native_candidate.rb persistence
+
+      - name: Record documentation-only Ruby 4.1 native lane as intentionally not run
+        if: matrix.ruby == '4.1.0' && needs.candidate.outputs.product == 'false'
+        shell: bash
+        run: echo 'NOT_RUN Ruby 4.1 native candidate (documentation-only); historical 1.6.0 does not support Ruby 4.1'
+
+  release-export:
+    needs: [candidate, source-package, native-published]
+    if: needs.candidate.outputs.product == 'true' && github.repository == 'cuichangquan/ap2-mandate-verifier' && !github.event.repository.private && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot/ap2-release-1.8.0-20261227'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Store candidate transfer chunks 00-01
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_00: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[0] }}
+          AP2_CANDIDATE_PART_01: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[1] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 0
+      - name: Store candidate transfer chunks 02-03
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_02: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[2] }}
+          AP2_CANDIDATE_PART_03: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[3] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 2
+      - name: Store candidate transfer chunks 04-05
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_04: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[4] }}
+          AP2_CANDIDATE_PART_05: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[5] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 4
+      - name: Store candidate transfer chunks 06-07
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_06: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[6] }}
+          AP2_CANDIDATE_PART_07: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[7] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 6
+      - name: Store candidate transfer chunks 08-09
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_08: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[8] }}
+          AP2_CANDIDATE_PART_09: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[9] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 8
+      - name: Store candidate transfer chunks 10-11
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_10: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[10] }}
+          AP2_CANDIDATE_PART_11: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[11] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 10
+      - name: Store candidate transfer chunks 12-13
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_12: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[12] }}
+          AP2_CANDIDATE_PART_13: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[13] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 12
+      - name: Store candidate transfer chunks 14-15
+        if: needs.candidate.outputs.product == 'true'
+        env:
+          AP2_CANDIDATE_PART_14: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[14] }}
+          AP2_CANDIDATE_PART_15: ${{ fromJSON(needs.candidate.outputs.parts || '[]')[15] }}
+        shell: bash
+        run: python3 scripts/candidate_transfer.py receive "$RUNNER_TEMP/ap2-candidate-parts" 14
+      - name: Export only the tested identical archive, without publishing
+        env:
+          AP2_CANDIDATE_HEAD: ${{ needs.candidate.outputs.head }}
+          AP2_CANDIDATE_TREE: ${{ needs.candidate.outputs.tree }}
+          AP2_CANDIDATE_EPOCH: ${{ needs.candidate.outputs.epoch }}
+          AP2_CANDIDATE_SHA: ${{ needs.candidate.outputs.sha }}
+          AP2_CANDIDATE_BYTES: ${{ needs.candidate.outputs.bytes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$AP2_CANDIDATE_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse 'HEAD^{tree}')" = "$AP2_CANDIDATE_TREE"
+          test "$(git rev-parse "$AP2_CANDIDATE_HEAD^{tree}")" = "$AP2_CANDIDATE_TREE"
+          python3 scripts/candidate_transfer.py export "$RUNNER_TEMP/ap2_mandate_verifier-1.8.0.gem" "$RUNNER_TEMP/ap2-candidate-parts"

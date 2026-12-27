@@ -16,7 +16,11 @@ def deep_frozen(value)
 end
 spec = Gem.loaded_specs.fetch("ap2_mandate_verifier")
 need(!Gem.loaded_specs.key?("sqlite3"), "optional SQLite driver not eagerly loaded")
-need(spec.version.to_s == ENV.fetch("AP2_GEM_VERSION", "1.6.0") && %w[3.4.12 3.4.13 4.0.9 4.0.10].include?(RUBY_VERSION) && RUBY_ENGINE == "ruby", "candidate runtime")
+if spec.version.to_s == "1.8.0"
+  expected_driver = RUBY_VERSION.start_with?("4.1.") ? "2.12.0" : "2.10.2"
+  need(AP2MandateVerifier::PaymentAcceptance::SQLiteStore::DRIVER_VERSION == expected_driver, "optional driver contract")
+end
+need(spec.version.to_s == ENV.fetch("AP2_GEM_VERSION", "1.6.0") && %w[3.4.12 3.4.13 4.0.9 4.0.10 4.1.0].include?(RUBY_VERSION) && RUBY_ENGINE == "ruby", "candidate runtime")
 versions = {"json"=>"2.19.9","jwt"=>"3.3.0","base64"=>"0.3.0","openssl"=>"4.0.2","digest"=>"3.2.1"}
 need(versions.all? { |k,v| Gem.loaded_specs.fetch(k).version.to_s == v }, "runtime dependencies")
 root = File.realpath(spec.full_gem_path)
@@ -34,7 +38,7 @@ expected_loaded = ["lib/ap2_mandate_verifier.rb"] + %w[
   recurring_payment long_payment payment_acceptance payment_acceptance/sqlite_store
   payment_acceptance/recurring_sqlite_store payment_acceptance/long_sqlite_store
 ].map { |name| "lib/ap2_mandate_verifier/#{name}.rb" }
-expected_loaded << "lib/ap2_mandate_verifier/payment_diagnostics.rb" if %w[1.7.0 1.7.1].include?(spec.version.to_s)
+expected_loaded << "lib/ap2_mandate_verifier/payment_diagnostics.rb" if %w[1.7.0 1.7.1 1.8.0].include?(spec.version.to_s)
 need(loaded.all? { |f| File.realpath(f).start_with?(root + "/") }, "ordinary installed entry")
 loaded_relative = loaded.map { |f| File.realpath(f).delete_prefix(root + "/") }
 need(loaded_relative.sort == expected_loaded.sort, "exact installed load closure")

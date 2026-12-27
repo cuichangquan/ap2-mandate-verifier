@@ -19,7 +19,7 @@ Canonical terms include the complete supported Checkout payload and payment fiel
 
 ## Minimal integration
 
-The optional SQLite reference adapter uses the separately installed `sqlite3 = 2.10.2` driver. It is not a new base-Gem runtime dependency. The ordinary verifier entry loads without SQLite. Missing driver/storage returns unavailable; there is no in-memory fallback.
+The optional SQLite reference adapter uses the separately installed exact driver: `sqlite3 = 2.10.2` on Ruby 3.4/4.0, and `sqlite3 = 2.12.0` on Ruby 4.1 in the 1.8.0 candidate. It is not a new base-Gem runtime dependency. The ordinary verifier entry loads without SQLite. Missing driver/storage returns unavailable; there is no in-memory fallback.
 
 ```ruby
 m = AP2MandateVerifier::PaymentAcceptance
