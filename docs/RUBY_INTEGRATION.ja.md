@@ -325,6 +325,31 @@ sd-jwt 0.10.4、jsonschema 4.26.0を使用しました。関連する上流フ�
 各Ruby版のソース経路と公開Gem経路は同じPython出力を検証しています。
 正常な参照とmode/outcomeの4組は受理し、20件の負例（各組5件）は期待する
 診断分類で拒否し、結果を返しません。別取引は自身の文脈でのみ受理されます。
-これはPython相互運用scriptを実行しない既存CIとは別のローカル検証です。
+この記録時点では、Python相互運用scriptを実行していなかったCIとは別の
+ローカル検証です。
 実PSP・実Issuerとの接続は行っていません。今回の結果によりGemの再公開や
 互換性fallbackは必要ありません。
+
+
+### 公式SDK相互運用の継続CI
+
+対象となる製品PRでは、既存のMerchant source and package workflowのLinux amd64
+Ruby 3.4.13／4.0.10ソースjobごとに、固定した公式AP2 SDKを実際に実行します。
+検証専用Docker imageは既存のRuby CI imageとPython 3.11.18（bookworm）を
+組み合わせます。SDKは上記のAP2 v0.2.0コミットをdetach checkoutし、読み込む
+Python依存は `.github/interop-python-requirements.lock` でバージョンとwheelの
+ハッシュを固定し、合致する公開PyPI wheelだけを導入します（上流全体のlockや非公開
+registryの再現ではなく、実行対象のsubset）。
+
+`scripts/check_official_interop.sh` は既存のmerchant、buyer、条件付き・複数商品・
+選択的開示Checkout/Payment、PISP／日付制約、継続・長期支払い、Direct／条件付き
+Paymentテストを実行します。上記の参照計算・model shapeの意図的な差異も、真正な
+署名付き正常対照と拒否例で確認します。Dockerでは実行時ネットワークを無効にし、
+ソースとSDKを読み取り専用でmountし、リソースを制限します。実Issuer、PSP、決済は
+対象外です。検証失敗・依存不一致はjob失敗とし、互換性fallbackはありません。
+今回の継続CIは**ソース経路**で、既存の候補Gemインストールと公開Gemのjobは別です。
+上記の2026-12-26公開1.7.0のローカル検証記録とは区別します。
+
+Dockerで再現する手順は[英語版の手順](RUBY_INTEGRATION.md#continuous-official-sdk-regression)
+を参照してください。Ruby版ごとに同じ固定SDKを使い、完了後は今回作成した一時
+checkoutとテスト用imageタグだけを片付けてください。

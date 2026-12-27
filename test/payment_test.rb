@@ -54,6 +54,8 @@ module PaymentTest
   direct_args = {closed_sd_jwt: issued.closed_sd_jwt, checkout_mode: :direct, checkout_inputs: direct_inputs,
     expected_payment: details, trusted_provider_public_key_pem: provider.public_to_pem, verified_at: NOW}
   assert(P.verify(**direct_args).verified?, "direct public lifecycle")
+  assert(P.verify(**direct_args.merge(verified_at: NOW + 59,
+    checkout_inputs: direct_inputs.merge(verified_at: NOW + 59))).verified?, "last valid Direct second")
   assert(P.present(closed_sd_jwt: issued.closed_sd_jwt).closed_sd_jwt == issued.closed_sd_jwt, "restore direct")
   wrong = OpenSSL::PKey::EC.generate("prime256v1")
   [direct_args.merge(trusted_provider_public_key_pem: wrong.public_to_pem),
@@ -91,6 +93,23 @@ module PaymentTest
   end
   bad_shapes.each do |v|
     assert(!P.verify(**direct_args.merge(closed_sd_jwt: sign_claims(v, provider, "example+sd-jwt"))).verified?, "signed unsupported closed shape")
+  end
+  # The established profile accepts integer iat/exp only, with no nbf claim.
+  # Exercise the signed payload grammar separately from signature validity.
+  clock_shapes = [closed_content.merge("nbf" => NOW + 1)]
+  %w[iat exp].each do |field|
+    [true, false, NOW.to_s, nil, -1, 9_007_199_254_740_992].each do |value|
+      clock_shapes << closed_content.merge(field => value)
+    end
+    clock_shapes << closed_content.reject { |name, _| name == field }
+  end
+  clock_shapes.each do |body|
+    claims = original.merge("delegate_payload" => [body])
+    signed_clock = sign_claims(claims, provider, "example+sd-jwt")
+    assert(JWT.decode(signed_clock.split("~").first, provider, true, algorithms: ["ES256"]).first == claims,
+      "independently authenticated signed time payload")
+    verification = P.verify(**direct_args.merge(closed_sd_jwt: signed_clock))
+    assert(!verification.verified? && verification.payment.nil? && verification.expires_at.nil?, "strict signed time fields")
   end
   wire = issued.closed_sd_jwt
   [wire.chomp("~"), wire + "extra~", wire.sub("~", "~~"), wire.sub(/~[^~]+~\z/, "~e30~")].each do |v|

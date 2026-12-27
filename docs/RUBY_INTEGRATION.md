@@ -353,7 +353,57 @@ source and installed-Gem drivers verified the same Python output for each
 Ruby version. All four clean reference/outcome combinations were accepted,
 all 20 distinct negative checks (five per mode/outcome) rejected with the
 expected diagnostic category and no reported outcome, and the separate
-transaction passed only in its own context. The local test is separate from
-the existing CI workflow, which does not invoke the Python interop script.
+transaction passed only in its own context. At the time of this record, the local test was separate from CI, which did
+not yet invoke the Python interop script.
 No actual PSP or real Issuer connection was attempted. The findings do not
 require a Gem release or a compatibility fallback.
+
+
+### Continuous official SDK regression
+
+For relevant product PRs, the existing Merchant source and package workflow
+runs the actual pinned AP2 SDK in each Linux amd64 Ruby 3.4.13 and 4.0.10
+source job. Its test-only Docker image layers Python 3.11.18 (bookworm) onto
+the existing Ruby CI image. The official source is detached at the exact AP2
+v0.2.0 commit above; imported dependencies must match the fixed version and wheel hashes
+in `.github/interop-python-requirements.lock`. The build accepts only public PyPI wheels matching those hashes. That file is a
+runtime subset, not a recreation of the full upstream lock or its private registry.
+
+`scripts/check_official_interop.sh` drives the existing merchant, buyer,
+conditional, multi-item, selective Checkout/Payment, PISP/date policy, recurring,
+long-payment and direct/conditional Payment tests. They exercise the real SDK,
+including the explicit reference/model-shape disagreements and independent negative
+controls described above. CI invokes them inside a resource-bounded Docker
+container with networking disabled, source and SDK mounts read-only and no live
+Issuer, PSP or payment. Assertion or dependency failures fail the job; there is
+no acceptance fallback. This is a **source** interoperability lane; the normal
+candidate-package and previously pinned published-Gem jobs remain separate.
+The 2026-12-26 published 1.7.0 record above is a separate local result.
+
+To reproduce the source interop lane with an already available Docker host
+(use a fresh temporary SDK checkout):
+
+```sh
+set -eu
+sdk=$(mktemp -d /tmp/ap2-official.XXXXXX)
+pin=b4587ac1d055888a73b4b21750973cffba961793
+git init "$sdk"
+git -C "$sdk" fetch --depth=1 --no-tags https://github.com/google-agentic-commerce/AP2.git "$pin"
+git -C "$sdk" checkout --detach FETCH_HEAD
+test "$(git -C "$sdk" rev-parse HEAD)" = "$pin"
+stamp=$(basename "$sdk" | tr '[:upper:]' '[:lower:]')
+for ruby_version in 3.4.13 4.0.10; do
+  ruby_image="ap2-merchant-ci:$stamp-$ruby_version"
+  interop_image="ap2-official-interop:$stamp-$ruby_version"
+  docker build --build-arg RUBY_VERSION="$ruby_version" -t "$ruby_image" \
+    -f .github/merchant-ci.Dockerfile .github
+  docker build --build-arg RUBY_IMAGE="$ruby_image" -t "$interop_image" \
+    -f .github/interop-ci.Dockerfile .github
+  docker run --rm --network=none --cpus=2 --memory=768m --pids-limit=128 \
+    --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+    --tmpfs /tmp:rw,nosuid,nodev,size=64m -e HOME=/tmp \
+    -v "$PWD:/src:ro" -v "$sdk:/official:ro" \
+    "$interop_image" timeout 300 sh scripts/check_official_interop.sh
+done
+# Remove only this SDK checkout and the four test-owned image tags when done.
+```
