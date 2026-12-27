@@ -22,7 +22,7 @@ module RubyIntegrationTest
     raise "integration: #{label}" unless value
   end
   def self.command(*args, exit_code: 0, script: File.join(ROOT, "ruby_integration.rb"))
-    load_path = ENV["AP2_INSTALLED"] == "1" ? [] : ["-I", File.expand_path("../lib", __dir__)]
+    load_path = ENV["AP2_INSTALLED"] == "1" ? [] : ["-r", File.expand_path("runtime_dependencies.rb", __dir__), "-I", File.expand_path("../lib", __dir__)]
     output = error = status = nil
     Open3.popen3(RbConfig.ruby, *load_path, script, *args) do |stdin, stdout, stderr, wait|
       stdin.close
