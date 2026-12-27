@@ -123,7 +123,7 @@ Published 1.7.1 support: **MRI 3.4.12 and 4.0.9**. The 1.8.0 candidate target is
 
 Runtime pins: JSON 2.19.9, JWT 3.3.0, base64 0.3.0, OpenSSL gem 4.0.2,
 Digest 3.2.1. Installation may download/build native dependencies. Do not loosen
-pins to bypass a conflict. The resolution interval does not certify every Ruby,
+pins to bypass a conflict. On Ruby 4.1, use Bundler or require the SDK before independently requiring JWT/OpenSSL: if Ruby's default OpenSSL 4.1.0 was already activated, the SDK's exact OpenSSL 4.0.2 pin cannot also be activated in that process. Restart with the pinned Gem environment, rather than attempting to replace a loaded extension. The resolution interval does not certify every Ruby,
 OS or provider. [Support contract](docs/SUPPORT_CONTRACT.md).
 
 ## Responsibilities before using this in your app

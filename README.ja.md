@@ -118,7 +118,7 @@ Direct／条件付きCheckoutは明示的な複数明細profileで1販売者・�
 `~> 0.8.0`は1.xを選択しません。[移行案内](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md)に互換性の詳細を残しています。
 
 runtime依存はJSON 2.19.9、JWT 3.3.0、base64 0.3.0、OpenSSL gem 4.0.2、Digest 3.2.1に固定。
-導入時に依存取得・native buildを伴う場合があります。衝突回避のために固定条件を緩めないでください。
+導入時に依存取得・native buildを伴う場合があります。衝突回避のために固定条件を緩めないでください。Ruby 4.1ではBundlerを使うか、JWT／OpenSSLを個別にrequireする前にSDKをrequireしてください。既定のOpenSSL 4.1.0がすでに有効なプロセスでは固定版4.0.2を同時に有効化できません。読み込み済み拡張を置換せず、固定依存のGem環境でプロセスを起動し直してください。
 解決可能なRuby範囲は全Ruby版・OS・providerの認証ではありません。[対応契約](docs/SUPPORT_CONTRACT.md)。
 
 ## アプリに組み込む前の責任境界

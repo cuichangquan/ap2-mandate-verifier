@@ -10,6 +10,7 @@ require "open3"
 require "ap2_mandate_verifier"
 
 module NativeCandidateAudit
+  AUDIT_FILE = File.realpath(__FILE__).freeze
   ROOT = File.realpath(File.expand_path("..", __dir__)).tr("\\", "/")
   RECORD = JSON.parse(File.read(ENV.fetch("AP2_CANDIDATE_RECORD")))
   SPEC = Gem.loaded_specs.fetch("ap2_mandate_verifier")
@@ -31,7 +32,7 @@ module NativeCandidateAudit
   def self.run(path, *args)
     output, error, status = Open3.capture3({"AP2_NATIVE_CHILD" => "1", "AP2_INSTALLED" => "1",
       "AP2_GEM_VERSION" => "1.8.0", "AP2_PAYMENT_DIAGNOSTICS_TESTS" => "1"},
-      Gem.ruby, "-r", File.expand_path(__FILE__), path, *args)
+      Gem.ruby, "-r", AUDIT_FILE, path, *args)
     puts output
     warn error unless error.empty?
     raise "native candidate check failed: #{File.basename(path)}" unless status.success?
