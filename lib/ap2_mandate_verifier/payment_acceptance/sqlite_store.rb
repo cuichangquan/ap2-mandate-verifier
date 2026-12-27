@@ -6,7 +6,8 @@ module AP2MandateVerifier
     # same protected-authorization + claim transaction and CAS guarantees.
     class SQLiteStore
       SCHEMA_VERSION = 1
-      DRIVER_VERSION = "2.10.2".freeze
+      # Keep the exact older-series driver; Ruby 4.1 requires a newer native ABI.
+      DRIVER_VERSION = (RUBY_VERSION.start_with?("4.1.") ? "2.12.0" : "2.10.2").freeze
       RECEIPT_FIELDS = %w[trusted_public_key_pem expected_issuer expected_payment_id not_before not_after].freeze
       SCHEMA = {
         "ap2_store" => "CREATE TABLE ap2_store (identity TEXT NOT NULL)",

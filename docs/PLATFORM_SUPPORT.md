@@ -1,6 +1,21 @@
 # SDK platform validation / SDK環境別検証
 
-## Contract / 契約
+## 1.8.0 candidate test plan / 候補検証範囲
+
+Latest stable remains 1.7.1. The 1.8.0 candidate widens the Ruby installation interval to `>= 3.4.12, < 4.2`; target latest MRI patches are 3.4.13, 4.0.10 and 4.1.0. Native SQLite is optional, not a core Gem dependency. Match its declared ABI/OS/CPU range, and verify core without SQLite before testing persistence. Ruby 3.4/4.0 retain the exact `sqlite3 2.10.2` driver. The 2.10.2 Linux native artifacts require `< 4.1.dev`, so Ruby 4.1 requires exact `2.12.0`, which [adds 4.1 native packages](https://github.com/sparklemotion/sqlite3-ruby/releases/tag/v2.12.0). RubyGems metadata for 2.12.0 native Linux AMD64/ARM64, macOS Intel/ARM64 and Windows x64 confirms `>= 3.3, < 4.2.dev`. GNU Linux requires glibc >=2.34; Debian Bookworm is the intended container baseline. Older glibc source compilation remains outside the native verification. Five core pins retain their existing ranges and SHA values; declared Ruby requirements do not prove actual extension loading. The same candidate archive must pass the exact installation and payload verification under all three Ruby series; Bundler is checked without a source overlay. The official Python SDK comparison is bound to the existing AP2 source and dependency pins.
+
+| Candidate check | Required evidence (not a claimed PASS) |
+|---|---|
+| Linux AMD64 / ARM64 | Native architecture, all three Ruby series, existing source and installed-package regression including optional SQLite/restart/revocation/limits. |
+| Official AP2 Python SDK | Actual bidirectional comparisons in Linux AMD64 under each Ruby series. |
+| Distribution | Exact same archive checked in clean environments across all three Rubies, including normal require, packaged examples, Bundler installation, archive hashes and file whitelist. |
+| macOS and Windows | Record the exact tested native candidate Ruby and host architecture and whether core/optional SQLite were executed. Historical 1.6.0 native jobs remain a separate baseline, never reused as 1.8.0 evidence. |
+
+The official Ruby release sources are [3.4.13 / 4.0.10 / 4.1.0](https://www.ruby-lang.org/en/downloads/releases/). Matrix configuration is not a test result: consult the actual exact-HEAD CI jobs, step conclusions and release-candidate report before claiming support. No real Issuer, production authorization, settlement or deployment is verified by this plan.
+
+1.8.0候補はRuby 3.4・4.0の互換性を維持し4.1を追加します。既存公開1.6.0のネイティブ記録と1.8.0の候補検証は別です。各jobの実行結果・Ruby/OS/CPU・任意SQLite有無・同一archiveの検証を確認し、未実施や失敗をPASS扱いしません。
+
+## Historical contract / 過去版の契約
 
 MRI **3.4.12 and 4.0.9**, the five pinned runtime dependencies, and all existing
 security/Host responsibility boundaries remain unchanged. The framework-independent

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 # Test-only RPC: synthetic public inputs; no product Mandate issuance API.
+require_relative "runtime_dependencies"
 require "json"
 require "ap2_mandate_verifier"
 AP2MandateVerifier::RootSignature.send(:dependencies!)

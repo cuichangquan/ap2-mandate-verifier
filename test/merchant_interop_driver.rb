@@ -1,4 +1,5 @@
 # frozen_string_literal: true
+require_relative "runtime_dependencies"
 require "json"
 require "ap2_mandate_verifier"
 AP2MandateVerifier::RootSignature.send(:dependencies!)

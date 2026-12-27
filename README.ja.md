@@ -10,6 +10,12 @@
 
 **対応環境：** MRI 3.4.12 / 4.0.9。既存の公開Gemネイティブ検証は**1.6.0**のLinux ARM64・AMD64、macOS Intel・Apple Silicon、Windows Server 2022 X64が対象で、新CLIの検証ではありません。[既存の検証範囲と再現方法](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md)と[1.6.1のLinux公開後検証](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/POST_RELEASE_161.md)を分けて参照してください。Railsデモの対応範囲も別です。
 
+## Ruby 4.1対応（1.8.0リリース候補）
+
+1.8.0候補はMRI **3.4・4.0・4.1**を対象とし、RubyGemsの導入条件を`>= 3.4.12, < 4.2`へ広げます。公開済み1.7.1は引き続き`< 4.1`です。Ruby 4.1では検証済みの1.8.0候補、または正式公開後の1.8.0を使います。公開API・署名形式・認可判定は変更しません。[環境別検証](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md)で実測したpatch／OSと任意SQLiteの範囲を区別します。導入条件だけでは動作確認の証拠になりません。任意SQLite adapterはRuby 3.4／4.0で`sqlite3 = 2.10.2`を維持し、Ruby 4.1では`sqlite3 = 2.12.0`を必要とします。コア検証にSQLiteは不要です。既存Ruby利用者のSQLite固定版は変更不要です。
+
+提供された候補Gemを分離した対応Ruby環境で使うには、候補報告のSHA-256と照合してから`gem install ./ap2_mandate_verifier-1.8.0.gem`を実行します。Bundlerでは`1.8.0`を厳密に指定し、検証済みarchive・互換な固定依存を含むローカルGem cacheを使用します。sourceを上書きして検証したことにはしません。正式公開までは以下の公開版例の実測値・版指定を保持します。
+
 ## まず動かす
 
 ### Dockerで注文数量を検証する
@@ -106,13 +112,13 @@ Direct／条件付きCheckoutは明示的な複数明細profileで1販売者・�
 
 ## 導入と対応環境
 
-正式対応は**MRI 3.4.12と4.0.9**です。今回の手順をGemfileで使う場合は
+公開済み1.7.1の正式対応は**MRI 3.4.12と4.0.9**です。1.8.0候補の対象は上記を参照してください。この公開版の手順をGemfileで使う場合は
 `gem "ap2_mandate_verifier", "= 1.7.1"`を指定します。
 安定1.xを追うアプリでは`"~> 1.0"`を使いlockfile更新を確認できます。
 `~> 0.8.0`は1.xを選択しません。[移行案内](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md)に互換性の詳細を残しています。
 
 runtime依存はJSON 2.19.9、JWT 3.3.0、base64 0.3.0、OpenSSL gem 4.0.2、Digest 3.2.1に固定。
-導入時に依存取得・native buildを伴う場合があります。衝突回避のために固定条件を緩めないでください。
+導入時に依存取得・native buildを伴う場合があります。衝突回避のために固定条件を緩めないでください。Ruby 4.1ではBundlerを使うか、JWT／OpenSSLを個別にrequireする前にSDKをrequireしてください。既定のOpenSSL 4.1.0がすでに有効なプロセスでは固定版4.0.2を同時に有効化できません。読み込み済み拡張を置換せず、固定依存のGem環境でプロセスを起動し直してください。
 解決可能なRuby範囲は全Ruby版・OS・providerの認証ではありません。[対応契約](docs/SUPPORT_CONTRACT.md)。
 
 ## アプリに組み込む前の責任境界
