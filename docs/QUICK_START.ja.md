@@ -2,7 +2,7 @@
 
 [English](QUICK_START.md) · [README](../README.ja.md)
 
-公開版を使う場合はMRI 3.4.12または4.0.9のGem環境を用意します。Ruby 4.1の1.8.0候補では、SHA-256が一致する検証済みローカルGemを使い、以下の公開版install行を`gem install ./ap2_mandate_verifier-1.8.0.gem`に置き換えます。インストール先の検索・ローカルcacheのBundler版指定は`1.8.0`を使います。任意の永続化例のみ`sqlite3 = 2.12.0`が必要です。以下の1.7.0の実測出力は過去版の証拠です。Rails・アカウント・本番認証情報は不要です。
+公開済み[1.8.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0)はMRI 3.4・4.0・4.1対応です（最低3.4.12）。最新版の利用では、下記の公開版install・Gem検索・Bundler固定版の`1.7.0`をすべて`1.8.0`に置き換えます。任意永続化例ではRuby 4.1のみ`sqlite3 = 2.12.0`、3.4／4.0は2.10.2。以下の1.7.0の実測出力は過去版の証拠です。Rails・アカウント・本番認証情報は不要です。
 合成鍵と固定時計を使い、processorへ接続しません。約10分はRubyと依存導入後の目安で、
 インストール時間の保証ではありません。
 

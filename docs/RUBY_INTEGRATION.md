@@ -12,9 +12,9 @@ authorization backend**.
 
 ## 1. Run with Docker (1.6.0 baseline) or the published 1.7.0 Gem
 
-The 1.8.0 release candidate supports the same packaged integration CLI on Ruby 4.1 using the exact optional `sqlite3 = 2.12.0` driver. Use the verified local candidate archive (not a public 1.8.0 version) and its SHA-256. Ruby 3.4/4.0 retain `2.10.2`. The Docker reference and historical outputs below remain pinned to their original versions; 1.8.0's CI evidence is separate. No ledger schema or migration is changed.
+Published 1.8.0 supports the same packaged integration CLI on Ruby 4.1 using the exact optional `sqlite3 = 2.12.0` driver. Ruby 3.4/4.0 retain `2.10.2`. The Docker reference and historical outputs below remain pinned to their original versions; 1.8.0's CI evidence is separate. No ledger schema or migration is changed.
 
-The latest stable release is [1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1). For a new Gem-only installation, use `1.7.1` in both the install and exact-version lookup below. The detailed commands and observed output are retained as their 1.7.0 baseline; see the 1.7.1 publication evidence at the end.
+The latest stable release is [1.8.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0). For a new Gem-only installation, replace both the SDK install and exact-version lookup below with `1.8.0`; on Ruby 4.1 replace `sqlite3 2.10.2` with `2.12.0` in the install command. The detailed commands and observed output are retained as their 1.7.0 baseline. See [1.8.0 publication and verification](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0).
 
 Prerequisite: an existing Docker installation. No Ruby or SQLite installation on
 the host is needed. From a fresh repository checkout:

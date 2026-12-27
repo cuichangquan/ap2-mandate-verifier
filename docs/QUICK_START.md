@@ -2,7 +2,7 @@
 
 [日本語](QUICK_START.ja.md) · [README](../README.md)
 
-Use MRI 3.4.12 or 4.0.9 in your chosen published-version Gem environment. For the 1.8.0 release candidate on Ruby 4.1, verify the maintainer's exact local archive SHA-256 and replace the remote install command below with `gem install ./ap2_mandate_verifier-1.8.0.gem`; use `1.8.0` for the installed Gem lookup and local Bundler cache instead of the historical version, and use `sqlite3 = 2.12.0` only if running the optional persistence examples. The 1.7.0 outputs below are historical, not 1.8.0 verification evidence. No Rails, account or
+Published [1.8.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0) supports MRI 3.4, 4.0 and 4.1 (minimum 3.4.12). To use the latest release, replace the SDK install, installed Gem lookup and Bundler version pin below from `1.7.0` to `1.8.0`. Optional persistence uses `sqlite3 = 2.12.0` on Ruby 4.1 only; 3.4/4.0 retain 2.10.2. The 1.7.0 outputs below are historical, not 1.8.0 verification evidence. No Rails, account or
 production credentials. These examples generate synthetic keys and use fixed
 clocks; they do not contact a processor. Ten minutes is a walkthrough target after
 Ruby/dependencies are ready, not an installation-time guarantee.

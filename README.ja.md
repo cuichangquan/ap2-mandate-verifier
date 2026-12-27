@@ -1,6 +1,6 @@
 # AP2 Mandate Verifier — Checkout・PaymentのRuby SDK
 
-[English](README.md) · **公開済み安定版：[1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.ja.md)
+[English](README.md) · **公開済み安定版：[1.8.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0)** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.ja.md)
 
 対応するAP2 Checkout・Payment MandateをRubyだけで発行・提示・検証できます。
 購入者が何を承認し、Agentが何を選べるか、署名済みの注文・支払いが条件を満たすかを
@@ -8,13 +8,13 @@
 **検証成功は購入・決済成功ではなく、SDKは決済を実行しません。**
 
 
-**対応環境：** MRI 3.4.12 / 4.0.9。既存の公開Gemネイティブ検証は**1.6.0**のLinux ARM64・AMD64、macOS Intel・Apple Silicon、Windows Server 2022 X64が対象で、新CLIの検証ではありません。[既存の検証範囲と再現方法](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md)と[1.6.1のLinux公開後検証](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/POST_RELEASE_161.md)を分けて参照してください。Railsデモの対応範囲も別です。
+**対応環境：** MRI 3.4・4.0・4.1（最低3.4.12）。1.8.0の候補をLinux ARM64／AMD64、macOS Intel／Apple Silicon、Windows Server 2022 X64のRuby 3.4.13／4.0.10／4.1.0で検証し、公開後に同一archiveであることを確認しました。[環境別検証](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md)。Railsデモと過去の公開1.6.0／1.6.1の証拠は別です。
 
-## Ruby 4.1対応（1.8.0リリース候補）
+## Ruby 4.1正式対応（1.8.0）
 
-1.8.0候補はMRI **3.4・4.0・4.1**を対象とし、RubyGemsの導入条件を`>= 3.4.12, < 4.2`へ広げます。公開済み1.7.1は引き続き`< 4.1`です。Ruby 4.1では検証済みの1.8.0候補、または正式公開後の1.8.0を使います。公開API・署名形式・認可判定は変更しません。[環境別検証](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md)で実測したpatch／OSと任意SQLiteの範囲を区別します。導入条件だけでは動作確認の証拠になりません。任意SQLite adapterはRuby 3.4／4.0で`sqlite3 = 2.10.2`を維持し、Ruby 4.1では`sqlite3 = 2.12.0`を必要とします。コア検証にSQLiteは不要です。既存Ruby利用者のSQLite固定版は変更不要です。
+公開済み1.8.0はMRI **3.4・4.0・4.1**を対象とし、RubyGemsの導入条件を`>= 3.4.12, < 4.2`とします。過去の1.7.1は`< 4.1`です。公開API・署名形式・認可判定は変更しません。[環境別検証](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md)で実測したpatch／OSと任意SQLiteの範囲を区別します。導入条件だけでは動作確認の証拠になりません。任意SQLite adapterはRuby 3.4／4.0で`sqlite3 = 2.10.2`を維持し、Ruby 4.1では`sqlite3 = 2.12.0`を必要とします。コア検証にSQLiteは不要です。既存Ruby利用者のSQLite固定版は変更不要です。
 
-提供された候補Gemを分離した対応Ruby環境で使うには、候補報告のSHA-256と照合してから`gem install ./ap2_mandate_verifier-1.8.0.gem`を実行します。Bundlerでは`1.8.0`を厳密に指定し、検証済みarchive・互換な固定依存を含むローカルGem cacheを使用します。sourceを上書きして検証したことにはしません。正式公開までは以下の公開版例の実測値・版指定を保持します。
+[公開Gem](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0)は220,672バイト、SHA-256 `5cbab0541d14205ca88d341d8e780a212d0dd1b4cfdede2774b99d7af3030b7b`。公開後に検証済み候補と一致し、[Release](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0)のsourceと同梱75ファイルの一致も確認済みです。[CI全17件](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52105105049/attempts/3)成功。Bundlerでは1.8.0を固定し、source overlayを使用しません。以下のDocker例の過去版・実測値は保持します。
 
 ## まず動かす
 
@@ -44,11 +44,11 @@ Checkout verification only. No payment is executed.
 
 インストール済みGemでは、READMEの相対リンクは同梱ファイルを指します。GitHubへのリンクは、リポジトリのガイド・過去の記録・ソース専用例を開きます。
 
-この最小SDK手順は**公開済み1.7.1**を使います。上記Docker例は検証済みの1.7.0固定です。新CLIは[Gemだけで動かす組込み手順](docs/RUBY_INTEGRATION.ja.md)を使ってください。
+この最小SDK手順は**公開済み1.8.0**を使います。上記Docker例は検証済みの1.7.0固定です。新CLIは[Gemだけで動かす組込み手順](docs/RUBY_INTEGRATION.ja.md)を使ってください。
 
 ```sh
-gem install ap2_mandate_verifier --version 1.7.1
-AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.7.1").full_gem_path')"
+gem install ap2_mandate_verifier --version 1.8.0
+AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.8.0").full_gem_path')"
 ruby "$AP2_GEM_DIR/examples/conditional_checkout.rb"
 ruby "$AP2_GEM_DIR/examples/payment.rb"
 ```
@@ -67,9 +67,9 @@ Gem同梱例で合成鍵・承認を作り、Mandateの発行・提示・検証�
 
 **アプリへ組み込む場合：** [Ruby組込み・プロセス終了後の復旧ガイド](docs/RUBY_INTEGRATION.ja.md)で、
 保護されたアプリ入力、模擬結果の永続化、別プロセス復旧、安全な再送判断を確認してください。
-リポジトリ取得＋公開1.6.0、または**公開済み1.7.1**の同梱CLIで実行します。
-1.7.1のCLIにはリポジトリ取得が不要です。公開1.6.0には新CLIは含まれません。
-ガイドの1.6.0／1.7.0の検証履歴と[1.7.1リリース](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1)は区別します。
+リポジトリ取得＋公開1.6.0、または**公開済み1.8.0**の同梱CLIで実行します。
+1.8.0のCLIにはリポジトリ取得が不要です。公開1.6.0には新CLIは含まれません。
+ガイドの1.6.0／1.7.0の検証履歴と[1.8.0リリース](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0)は区別します。
 
 Checkoutは注文内容、Checkout Mandateはその承認・委任を表します。
 Payment MandateはCheckout承認を参照し、支払い条件を追加します。
@@ -112,8 +112,8 @@ Direct／条件付きCheckoutは明示的な複数明細profileで1販売者・�
 
 ## 導入と対応環境
 
-公開済み1.7.1の正式対応は**MRI 3.4.12と4.0.9**です。1.8.0候補の対象は上記を参照してください。この公開版の手順をGemfileで使う場合は
-`gem "ap2_mandate_verifier", "= 1.7.1"`を指定します。
+公開済み1.8.0は**MRI 3.4・4.0・4.1**を対象とし、最低3.4.12です。この公開版の手順をGemfileで使う場合は
+`gem "ap2_mandate_verifier", "= 1.8.0"`を指定します。
 安定1.xを追うアプリでは`"~> 1.0"`を使いlockfile更新を確認できます。
 `~> 0.8.0`は1.xを選択しません。[移行案内](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md)に互換性の詳細を残しています。
 

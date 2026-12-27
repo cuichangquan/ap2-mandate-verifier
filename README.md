@@ -1,6 +1,6 @@
 # AP2 Mandate Verifier — Ruby SDK for Checkout and Payment
 
-[日本語](README.ja.md) · **Published stable: [1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.md)
+[日本語](README.ja.md) · **Published stable: [1.8.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0)** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.md)
 
 Issue, present and verify supported AP2 Checkout and Payment Mandates in plain Ruby.
 Use this Gem when your app needs to check what a buyer approved, what an Agent may
@@ -8,13 +8,13 @@ choose, and whether signed Checkout/Payment data stays within those conditions.
 No Rails dependency. **Verification success is not purchase or payment success; the SDK never executes payments.**
 
 
-**Platforms:** MRI 3.4.12 / 4.0.9. Existing native published-Gem checks cover **1.6.0** on Linux ARM64/AMD64, macOS Intel/Apple Silicon and Windows Server 2022 X64, not the new CLI. See [platform evidence and reproduction](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md) and the separate [1.6.1 Linux publication checks](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/POST_RELEASE_161.md). Rails demo compatibility is separate.
+**Platforms:** MRI 3.4, 4.0 and 4.1 (minimum 3.4.12). The exact 1.8.0 candidate passed Linux ARM64/AMD64, macOS Intel/Apple Silicon and Windows Server 2022 X64 on Ruby 3.4.13/4.0.10/4.1.0; the public archive was independently matched to that candidate. See [platform evidence and reproduction](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md). Rails demo and historical 1.6.0/1.6.1 evidence remain separate.
 
-## Ruby 4.1 support (1.8.0 release candidate)
+## Ruby 4.1 support (1.8.0)
 
-The 1.8.0 candidate targets MRI **3.4, 4.0 and 4.1**. Its RubyGems resolution interval is `>= 3.4.12, < 4.2`. The existing published 1.7.1 remains limited to `< 4.1`; Ruby 4.1 users need the verified 1.8.0 candidate or its eventual published release. No API, signed format or authorization semantics change. The supported patch/OS combinations and optional SQLite evidence are separately recorded in [platform support](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md). The version range alone is not a test result. The optional SQLite adapter keeps `sqlite3 = 2.10.2` on Ruby 3.4/4.0 and requires `sqlite3 = 2.12.0` on Ruby 4.1. No SQLite driver is required for core verification. Existing applications on older Ruby versions need no SQLite-pin change.
+Published 1.8.0 supports MRI **3.4, 4.0 and 4.1**. Its RubyGems resolution interval is `>= 3.4.12, < 4.2`. Historical 1.7.1 remains limited to `< 4.1`. No API, signed format or authorization semantics change. The supported patch/OS combinations and optional SQLite evidence are separately recorded in [platform support](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PLATFORM_SUPPORT.md). The version range alone is not a test result. The optional SQLite adapter keeps `sqlite3 = 2.10.2` on Ruby 3.4/4.0 and requires `sqlite3 = 2.12.0` on Ruby 4.1. No SQLite driver is required for core verification. Existing applications on older Ruby versions need no SQLite-pin change.
 
-For the exact candidate file supplied by the maintainer, use `gem install ./ap2_mandate_verifier-1.8.0.gem` in an isolated supported Ruby environment. Verify its SHA-256 against the candidate report first. For Bundler, use the exact version `1.8.0` and a local Gem cache containing the verified archive and compatible pinned dependencies; do not install from a source overlay. The published examples below retain their original version and evidence until the owner releases 1.8.0.
+The [published Gem](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0) is 220,672 bytes, SHA-256 `5cbab0541d14205ca88d341d8e780a212d0dd1b4cfdede2774b99d7af3030b7b`, matching the tested candidate and all 75 payloads of the [release source](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0). [All 17 CI jobs passed](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52105105049/attempts/3). For Bundler use exact version 1.8.0, without a source overlay. The historical Docker example below retains its original version and output.
 
 ## Start here
 
@@ -44,11 +44,11 @@ The command exits 0 only when both cases match expectations. Verification succes
 
 In an installed Gem, relative README links point to bundled files. Links to GitHub open repository guides, historical records or source-only examples.
 
-This minimal SDK quick start uses **published 1.7.1**; the Docker example above retains its verified 1.7.0 baseline. For its integration CLI, use the [Gem-only integration instructions](docs/RUBY_INTEGRATION.md).
+This minimal SDK quick start uses **published 1.8.0**; the Docker example above retains its verified 1.7.0 baseline. For its integration CLI, use the [Gem-only integration instructions](docs/RUBY_INTEGRATION.md).
 
 ```sh
-gem install ap2_mandate_verifier --version 1.7.1
-AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.7.1").full_gem_path')"
+gem install ap2_mandate_verifier --version 1.8.0
+AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.8.0").full_gem_path')"
 ruby "$AP2_GEM_DIR/examples/conditional_checkout.rb"
 ruby "$AP2_GEM_DIR/examples/payment.rb"
 ```
@@ -69,9 +69,9 @@ has its own pinned Gem and verification scope; follow its README for local Check
 **Integrating a real application?** Start with the [Ruby integration and restart
 recovery guide](docs/RUBY_INTEGRATION.md): protected application inputs, persistent
 mock results, separate-process recovery and safe retry decisions. Use this repository
-with published 1.6.0, or install **published 1.7.1** for the bundled CLI without a
+with published 1.6.0, or install **published 1.8.0** for the bundled CLI without a
 repository checkout. Public 1.6.0 does not include this CLI. The guide retains
-its original 1.6.0/1.7.0 evidence and distinguishes the [1.7.1 release](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1).
+its original 1.6.0/1.7.0 evidence and distinguishes the [1.8.0 release](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0).
 
 Checkout describes the order; a Checkout Mandate records approval/delegation for it.
 A Payment Mandate adds payment conditions and references the Checkout approval.
@@ -116,8 +116,8 @@ Evidence. [Exact APIs and result/error conventions](docs/PUBLIC_API.md).
 
 ## Install and support
 
-Published 1.7.1 support: **MRI 3.4.12 and 4.0.9**. The 1.8.0 candidate target is described above. For this published-version walkthrough use
-`gem "ap2_mandate_verifier", "= 1.7.1"` in a Gemfile. Applications following stable
+Published 1.8.0 support: **MRI 3.4, 4.0 and 4.1** (minimum 3.4.12). For this published-version walkthrough use
+`gem "ap2_mandate_verifier", "= 1.8.0"` in a Gemfile. Applications following stable
 1.x may use `"~> 1.0"` and review lockfile updates. `~> 0.8.0` excludes 1.x;
 [upgrade notes](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md) retain the compatibility details.
 

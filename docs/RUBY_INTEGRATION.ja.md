@@ -10,9 +10,9 @@
 
 ## 1. Docker（1.6.0 baseline）または公開済み1.7.0 Gemで動かす
 
-1.8.0候補ではRuby 4.1で同梱CLIを使う際、任意の`sqlite3 = 2.12.0`を厳密に指定します。SHA-256を照合したローカル候補Gemを導入してください。未公開の1.8.0をRubyGemsから取得する手順ではありません。Ruby 3.4／4.0は従来の2.10.2のままです。以下のDocker手順と実測結果は元の版を保持し、1.8.0候補CIの記録と区別します。台帳schema・移行は変更しません。
+公開済み1.8.0のRuby 4.1で同梱CLIを使う際は任意driver `sqlite3 = 2.12.0`を厳密に指定します。Ruby 3.4／4.0は従来の2.10.2のままです。以下のDocker手順と実測結果は元の版を保持し、1.8.0の検証とは区別します。台帳schema・移行は変更しません。
 
-最新安定版は[1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)です。新規のGemだけの導入では、下記のinstallと版指定の両方を`1.7.1`にしてください。具体的な手順・実測出力は1.7.0 baselineとして保持します。1.7.1公開記録は末尾を参照してください。
+最新安定版は[1.8.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0)です。新規導入では下記のGem installと版指定の両方を`1.8.0`に置き換え、Ruby 4.1ではSQLite installの`2.10.2`を`2.12.0`に置き換えてください。具体的なコマンドと実測出力は1.7.0 baselineとして保持します。1.8.0の[公開・検証証拠](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0)を参照してください。
 
 Docker導入済みが前提です。ホストへのRuby・SQLiteインストールは不要です。
 新しいcheckoutから実行します：

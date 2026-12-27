@@ -1,19 +1,19 @@
 # SDK platform validation / SDK環境別検証
 
-## 1.8.0 candidate test plan / 候補検証範囲
+## 1.8.0 published validation / 公開版の検証範囲
 
-Latest stable remains 1.7.1. The 1.8.0 candidate widens the Ruby installation interval to `>= 3.4.12, < 4.2`; target latest MRI patches are 3.4.13, 4.0.10 and 4.1.0. Native SQLite is optional, not a core Gem dependency. Match its declared ABI/OS/CPU range, and verify core without SQLite before testing persistence. Ruby 3.4/4.0 retain the exact `sqlite3 2.10.2` driver. The 2.10.2 Linux native artifacts require `< 4.1.dev`, so Ruby 4.1 requires exact `2.12.0`, which [adds 4.1 native packages](https://github.com/sparklemotion/sqlite3-ruby/releases/tag/v2.12.0). RubyGems metadata for 2.12.0 native Linux AMD64/ARM64, macOS Intel/ARM64 and Windows x64 confirms `>= 3.3, < 4.2.dev`. GNU Linux requires glibc >=2.34; Debian Bookworm is the intended container baseline. Older glibc source compilation remains outside the native verification. Five core pins retain their existing ranges and SHA values; declared Ruby requirements do not prove actual extension loading. The same candidate archive must pass the exact installation and payload verification under all three Ruby series; Bundler is checked without a source overlay. The official Python SDK comparison is bound to the existing AP2 source and dependency pins.
+Latest stable is 1.8.0. The 1.8.0 release widens the Ruby installation interval to `>= 3.4.12, < 4.2`; tested MRI patches are 3.4.13, 4.0.10 and 4.1.0. Native SQLite is optional, not a core Gem dependency. Match its declared ABI/OS/CPU range, and verify core without SQLite before testing persistence. Ruby 3.4/4.0 retain the exact `sqlite3 2.10.2` driver. The 2.10.2 Linux native artifacts require `< 4.1.dev`, so Ruby 4.1 requires exact `2.12.0`, which [adds 4.1 native packages](https://github.com/sparklemotion/sqlite3-ruby/releases/tag/v2.12.0). RubyGems metadata for 2.12.0 native Linux AMD64/ARM64, macOS Intel/ARM64 and Windows x64 confirms `>= 3.3, < 4.2.dev`. GNU Linux requires glibc >=2.34; Debian Bookworm is the intended container baseline. Older glibc source compilation remains outside the native verification. Five core pins retain their existing ranges and SHA values; declared Ruby requirements do not prove actual extension loading. The same candidate archive passed exact installation and payload verification under all three Ruby series; Bundler was checked without a source overlay. The official Python SDK comparison is bound to the existing AP2 source and dependency pins.
 
-| Candidate check | Required evidence (not a claimed PASS) |
+| Candidate check | Observed evidence |
 |---|---|
-| Linux AMD64 / ARM64 | Native architecture, all three Ruby series, existing source and installed-package regression including optional SQLite/restart/revocation/limits. |
-| Official AP2 Python SDK | Actual bidirectional comparisons in Linux AMD64 under each Ruby series. |
-| Distribution | Exact same archive checked in clean environments across all three Rubies, including normal require, packaged examples, Bundler installation, archive hashes and file whitelist. |
-| macOS and Windows | Record the exact tested native candidate Ruby and host architecture and whether core/optional SQLite were executed. Historical 1.6.0 native jobs remain a separate baseline, never reused as 1.8.0 evidence. |
+| Linux AMD64 / ARM64 | PASS: native architecture, all three Ruby series, existing source and installed-package regression including optional SQLite/restart/revocation/limits. |
+| Official AP2 Python SDK | PASS: actual bidirectional comparisons in Linux AMD64 under each Ruby series. |
+| Distribution | PASS: exact same archive checked in clean environments across all three Rubies, including normal require, packaged examples, Bundler installation, archive hashes and file whitelist. |
+| macOS and Windows | PASS: macOS 15 Intel/ARM64 and Windows Server 2022 X64, all three exact Ruby versions, installed core without SQLite and optional SQLite separately. Windows fork-only suite not run natively; Linux covered. Historical 1.6.0 native jobs remain a separate baseline. |
 
-The official Ruby release sources are [3.4.13 / 4.0.10 / 4.1.0](https://www.ruby-lang.org/en/downloads/releases/). Matrix configuration is not a test result: consult the actual exact-HEAD CI jobs, step conclusions and release-candidate report before claiming support. No real Issuer, production authorization, settlement or deployment is verified by this plan.
+The official Ruby release sources are [3.4.13 / 4.0.10 / 4.1.0](https://www.ruby-lang.org/en/downloads/releases/). [Exact candidate CI](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52105105049/attempts/3) passed all 17 jobs, including 15 platform lanes and archive export. Public 1.8.0 (220,672 bytes, SHA-256 `5cbab0541d14205ca88d341d8e780a212d0dd1b4cfdede2774b99d7af3030b7b`) was downloaded and matched the tested archive; 75 payloads matched [release source](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0) `ecfa0097449833cbedd7b23bab44916164563b1a`. This confirms exact-byte publication, not a second post-publication runtime test. No real Issuer, production authorization, settlement or deployment is verified.
 
-1.8.0候補はRuby 3.4・4.0の互換性を維持し4.1を追加します。既存公開1.6.0のネイティブ記録と1.8.0の候補検証は別です。各jobの実行結果・Ruby/OS/CPU・任意SQLite有無・同一archiveの検証を確認し、未実施や失敗をPASS扱いしません。
+公開1.8.0はRuby 3.4・4.0の互換性を維持し4.1を追加しました。全17 CI成功、公開archiveは候補と一致。実測した3.4.13／4.0.10／4.1.0の結果と過去の公開1.6.0の記録は区別します。Windowsのfork専用試験はネイティブでは未実施（Linuxで検証）、旧glibcのsource build・実Issuer／実決済は未検証です。
 
 ## Historical contract / 過去版の契約
 
