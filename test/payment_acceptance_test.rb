@@ -303,7 +303,7 @@ module PaymentAcceptanceTest
         expected_audience: "merchant-host", expected_nonce: nonce, verified_at: NOW + 300, profile_ref: profile}
       deadline_args[:checkout_mode] = :conditional if mode == :conditional
       check = M.verify_checkout(**deadline_inputs)
-      assert(check.success? && check.evidence.fetch("valid_until") == NOW + 501, "#{mode} Checkout proof time window")
+      assert(check.success? && check.evidence["valid_until"] == NOW + 501, "#{mode} Checkout proof time window")
       assert(api.verify(**deadline_args).verified?, "#{mode} last valid Payment proof second")
       expiry_args = deadline_args.merge(verified_at: NOW + 301, checkout_inputs: deadline_inputs.merge(verified_at: NOW + 301))
       assert(M.verify_checkout(**expiry_args.fetch(:checkout_inputs)).success?, "#{mode} Checkout remains valid at Payment deadline")
