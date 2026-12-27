@@ -407,3 +407,11 @@ for ruby_version in 3.4.13 4.0.10; do
 done
 # Remove only this SDK checkout and the four test-owned image tags when done.
 ```
+
+### 1.7.1 candidate: execution validity metadata
+
+For conditional/selective Payment, the returned execution deadline also
+includes the already verified Payment key-binding proof freshness end. Start
+still re-verifies the full current context. Direct, Long, and receipt
+reconciliation contracts remain unchanged; the historical published-Gem test
+records above identify their own exact artifacts, not this candidate.

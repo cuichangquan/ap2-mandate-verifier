@@ -206,6 +206,17 @@ Do not call `prepare` again during verification or update saved hashes/reference
 
 </details>
 
+### Payment execution deadline (1.7.1 candidate)
+
+The patch aligns the conditional/selective `Execution#valid_until` with the
+earliest verified Payment proof deadline. It does not grant new authority or
+change the full verification performed at execution start. The public API,
+Direct/Long behavior, and runtime dependencies remain unchanged. See the
+[validity audit](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PAYMENT_VALIDITY_AUDIT.md)
+and [interop guide](docs/RUBY_INTEGRATION.md). Candidate publication and exact
+distribution verification are separate; the examples above refer to the verified
+published 1.7.0 archive until a follow-up publication record is available.
+
 ### Payment diagnostics (published 1.7.0)
 
 Published 1.7.0 adds optional Payment/Receipt/acceptance diagnostics and a

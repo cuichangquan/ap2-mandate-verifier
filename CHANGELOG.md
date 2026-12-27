@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.1 — release candidate
+
+- Correct the conditional/selective PaymentAcceptance execution deadline to include the authenticated Payment key-binding proof's freshness window. Execution start continues to require current full verification; Direct and Long contracts, public API, and receipt observation semantics are unchanged.
+- Extend time-boundary, recovery/revocation, stable execution identity and receipt/settlement regression evidence. No real processor or Issuer integration is claimed.
+- Gate the pinned official AP2 v0.2.0 Python SDK interoperability on both Ruby 3.4.13 and 4.0.10 source CI jobs; preserve the existing strict profiles and documented intentional differences.
+- Preserve the five runtime pins, Ruby version contract, and existing package file whitelist. Publication and exact distribution verification are pending.
+
 ## 1.7.0 — 2026-11-17 UTC — Payment diagnostics
 
 Published on RubyGems at 23:38:25.035 UTC (November 18 JST). The immutable
