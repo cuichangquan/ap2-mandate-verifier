@@ -164,13 +164,18 @@ module AP2MandateVerifier
         else
           checkout_args.slice(:root_presentation, :terminal_jws, :host_checkout_jws)
         end
+        # Conditional/Selective verification includes the Payment key-binding
+        # proof's 300-second freshness window. Its last valid second is iat+300.
+        if mode != :direct
+          proof = Payment.send(:jwt_payload!, closed.split("~", 2).first, "kb+sd-jwt")
+          valid_until = [valid_until, proof.fetch("iat") + 301].min
+        end
         authority = nil
         if LongPayment.profile?(profile)
           authority = LongPayment.authority!(checkout_inputs: checkout_args,
             provider_key: args.fetch(:trusted_provider_public_key_pem), agent_key: args.fetch(:expected_agent_public_key_pem),
             merchant_id: scope.fetch("merchant_id"), verified_at: args.fetch(:verified_at))
-          proof = Payment.send(:jwt_payload!, closed.split("~", 2).first, "kb+sd-jwt")
-          valid_until = [valid_until, authority.fetch(:valid_until), proof.fetch("iat") + 301].min
+          valid_until = [valid_until, authority.fetch(:valid_until)].min
         end
         record = {"scope" => scope, "mode" => mode.to_s, "profile_ref" => profile, "instruction" => instruction,
           "payment" => result.payment, "closed_sd_jwt" => closed, "reference" => result.reference,

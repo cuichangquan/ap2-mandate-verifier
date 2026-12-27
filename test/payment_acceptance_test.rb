@@ -269,6 +269,67 @@ module PaymentAcceptanceTest
         assert(all_service.finish(ticket: claimed.ticket, receipt_jwt: jwt, verified_at: NOW).status == :receipt_error, "#{policy}-#{mode} pinned Receipt")
       end
     end
+    # A normal Payment and Checkout may be signed at different times. The
+    # execution deadline must reflect the earlier of their verified windows.
+    [:conditional, :selective].each do |mode|
+      api = mode == :selective ? M::SelectivePayment : M::Payment
+      profile = mode == :selective ? M::SelectivePayment::PROFILE_REF : M::Payment::PROFILE_REF
+      open_key = mode == :selective ? :open_presentation : :open_sd_jwt
+      nonce = "deadline-#{mode}"
+      deadline_host = state.fetch(:host_inputs)
+      deadline_saved = M::InputBuilder.prepare(**deadline_host, challenge_id: nonce, nonce: nonce,
+        issuer_id: "host", not_before: NOW, not_after: NOW + 600)
+      deadline_checkout = M::ConditionalCheckout.issue_closed(root_presentation: state.fetch(:opening).root_presentation,
+        checkout_jwt: checkout, trusted_issuer_public_key_pem: provider.public_to_pem, agent_public_key_pem: agent.public_to_pem,
+        trusted_merchant_public_key_pem: merchant.public_to_pem, expected_merchant_id: "shop",
+        audience: "merchant-host", nonce: nonce, verified_at: NOW + 200, signer: signer.call(agent))
+      deadline_inputs = M::InputBuilder.inputs(**deadline_host, saved_challenge: deadline_saved,
+        terminal_jws: deadline_checkout.terminal_jws, expected_challenge_issuer_id: "host",
+        clock_source_id: "clock", verified_at: NOW + 300)
+      constraints = [{"type" => "payment.amount_range", "currency" => "USD", "max" => 300},
+        {"type" => "payment.allowed_payees", "allowed" => [details.fetch("payee")]},
+        {"type" => "payment.allowed_payment_instruments", "allowed" => [details.fetch("payment_instrument")]}]
+      issue = {open_checkout_sd_jwt: state.fetch(:opening).root_presentation, constraints: constraints, fixed: {},
+        agent_public_key_pem: agent.public_to_pem, issued_at: NOW, expires_at: NOW + 600,
+        signer: signer.call(provider), public_key_pem: provider.public_to_pem, profile_ref: profile}
+      issue.merge!(approved_combinations: [[0, 0]], selective: :both) if mode == :selective
+      root = api.issue_open(**issue)
+      root = api.select(open_sd_jwt: root, payee_index: 0, instrument_index: 0, profile_ref: profile) if mode == :selective
+      closed = api.issue_closed(**{open_key => root}, payment: details, trusted_provider_public_key_pem: provider.public_to_pem,
+        agent_public_key_pem: agent.public_to_pem, audience: "merchant-host", nonce: nonce, verified_at: NOW,
+        signer: signer.call(agent), profile_ref: profile)
+      deadline_args = {open_key => root, closed_sd_jwt: closed.closed_sd_jwt, checkout_inputs: deadline_inputs, expected_payment: details,
+        trusted_provider_public_key_pem: provider.public_to_pem, expected_agent_public_key_pem: agent.public_to_pem,
+        expected_audience: "merchant-host", expected_nonce: nonce, verified_at: NOW + 300, profile_ref: profile}
+      deadline_args[:checkout_mode] = :conditional if mode == :conditional
+      check = M.verify_checkout(**deadline_inputs)
+      assert(check.success? && check.evidence.fetch("valid_until") == NOW + 501, "#{mode} Checkout proof time window")
+      assert(api.verify(**deadline_args).verified?, "#{mode} last valid Payment proof second")
+      expiry_args = deadline_args.merge(verified_at: NOW + 301, checkout_inputs: deadline_inputs.merge(verified_at: NOW + 301))
+      assert(M.verify_checkout(**expiry_args.fetch(:checkout_inputs)).success?, "#{mode} Checkout remains valid at Payment deadline")
+      assert(!api.verify(**expiry_args).verified?, "#{mode} expired Payment proof")
+      deadline_scope = scope.merge(operation_id: nonce, occurrence_id: nonce)
+      # Separate stores model independent test runs, never two real authorizations.
+      [false, true].each do |expired|
+        deadline_store = A::SQLiteStore.create(path: File.join(directory, "#{nonce}-#{expired}.sqlite3"))
+        begin
+          deadline_service = A::Service.new(store: deadline_store)
+          assert(deadline_store.authorize!(**deadline_scope, mode: mode, profile_ref: profile,
+            checkout: state.fetch(:checkout), payment: details, receipt_context: receipt_context), "#{mode} deadline setup")
+          reserved = deadline_service.accept(**deadline_scope, mode: mode, verification_inputs: deadline_args)
+          assert(reserved.status == :reserved && reserved.ticket, "#{mode} valid reservation")
+          started = deadline_service.start(ticket: reserved.ticket, verification_inputs: expired ? expiry_args : deadline_args)
+          if expired
+            assert(started.nil? && deadline_service.lookup(**deadline_scope).status == :pending, "#{mode} expired reservation remains pending")
+            assert(deadline_store.ticket_record!(ticket: reserved.ticket).fetch("state") == "reserved", "#{mode} no transition to execution")
+          else
+            assert(started && started.valid_until == NOW + 301, "#{mode} execution deadline equals earliest verified proof expiry")
+          end
+        ensure
+          deadline_store.close
+        end
+      end
+    end
     next_cart = copy(state.fetch(:checkout)); next_cart["id"] = "office-2"
     next_jwt = M::CheckoutJWT.sign(checkout: next_cart, signer: signer.call(merchant), public_key_pem: merchant.public_to_pem,
       profile_ref: M::ScopedConstraints::MULTI_PROFILE_REF).jwt

@@ -12,6 +12,7 @@ on:
       - 'README.md'
       - 'README.ja.md'
       - 'examples/merchant_signing.rb'
+      - 'examples/conditional_checkout.rb'
       - 'examples/selective_checkout.rb'
       - 'examples/selective_checkout_payment.rb'
       - 'examples/payment_policy.rb'
@@ -39,6 +40,9 @@ on:
       - 'docs/MERCHANT_SIGNING.md'
       - 'docs/SUPPORT_CONTRACT.md'
       - '.github/merchant-ci.Dockerfile'
+      - '.github/interop-ci.Dockerfile'
+      - '.github/interop-python-requirements.lock'
+      - 'scripts/check_official_interop.sh'
       - '.github/workflows/merchant-source-package.yml'
 permissions:
   contents: read
@@ -49,7 +53,7 @@ jobs:
   source-package:
     if: github.repository == 'cuichangquan/ap2-mandate-verifier' && !github.event.repository.private
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +90,7 @@ jobs:
           set -euo pipefail
           [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/changed-paths"
-          if grep -Eq '^(examples/ruby_integration\.rb$|examples/integration/|examples/long_payment(_acceptance)?\.rb$|examples/recurring_payment\.rb$|examples/payment_acceptance\.rb$|examples/payment_policy\.rb$|examples/selective_checkout(_payment)?\.rb$|lib/|test/|ap2_mandate_verifier\.gemspec$|scripts/check_ruby_compatibility\.sh$|scripts/check_runtime\.rb$|scripts/check_candidate_package\.sh$|scripts/check_sdk_platform\.rb$|\.github/workflows/merchant-source-package\.yml$|\.github/merchant-ci\.Dockerfile$)' "$RUNNER_TEMP/changed-paths"; then
+          if grep -Eq '^(examples/conditional_checkout\.rb$|examples/ruby_integration\.rb$|examples/integration/|examples/long_payment(_acceptance)?\.rb$|examples/recurring_payment\.rb$|examples/payment_acceptance\.rb$|examples/payment_policy\.rb$|examples/selective_checkout(_payment)?\.rb$|lib/|test/|ap2_mandate_verifier\.gemspec$|scripts/check_ruby_compatibility\.sh$|scripts/check_runtime\.rb$|scripts/check_candidate_package\.sh$|scripts/check_sdk_platform\.rb$|\.github/workflows/merchant-source-package\.yml$|\.github/merchant-ci\.Dockerfile$|\.github/interop-ci\.Dockerfile$|\.github/interop-python-requirements\.lock$|scripts/check_official_interop\.sh$)' "$RUNNER_TEMP/changed-paths"; then
             echo 'product=true' >> "$GITHUB_OUTPUT"
           else
             echo 'product=false' >> "$GITHUB_OUTPUT"
@@ -110,6 +114,35 @@ jobs:
               timeout 300 sh scripts/check_candidate_package.sh /out/package /out/candidate.gem
               cat /out/package/merchant-installed.json
             '
+      - name: Fetch pinned official AP2 SDK source
+        if: steps.scope.outputs.product == 'true' && matrix.docker_arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pin=b4587ac1d055888a73b4b21750973cffba961793
+          official="$RUNNER_TEMP/ap2-official"
+          git init "$official"
+          timeout 120 git -C "$official" -c protocol.version=2 fetch --depth=1 --no-tags \
+            https://github.com/google-agentic-commerce/AP2.git "$pin"
+          git -C "$official" checkout --detach FETCH_HEAD
+          test "$(git -C "$official" rev-parse HEAD)" = "$pin"
+      - name: Build pinned offline interop environment
+        if: steps.scope.outputs.product == 'true' && matrix.docker_arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 300 docker build --platform linux/amd64 -t ap2-official-interop \
+            -f .github/interop-ci.Dockerfile .github
+      - name: Verify actual official Python SDK and Ruby source both ways
+        if: steps.scope.outputs.product == 'true' && matrix.docker_arch == 'amd64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network=none --cpus=2 --memory=768m --pids-limit=128 \
+            --cap-drop=ALL --security-opt=no-new-privileges --read-only \
+            --tmpfs /tmp:rw,nosuid,nodev,size=64m -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/ap2-official:/official:ro" \
+            ap2-official-interop timeout 300 sh scripts/check_official_interop.sh
       - name: Verify published Gem guides without Gem build
         shell: bash
         run: |
