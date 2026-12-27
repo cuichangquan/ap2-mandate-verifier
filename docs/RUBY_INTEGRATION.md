@@ -12,6 +12,8 @@ authorization backend**.
 
 ## 1. Run with Docker (1.6.0 baseline) or the published 1.7.0 Gem
 
+The latest stable release is [1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1). For a new Gem-only installation, use `1.7.1` in both the install and exact-version lookup below. The detailed commands and observed output are retained as their 1.7.0 baseline; see the 1.7.1 publication evidence at the end.
+
 Prerequisite: an existing Docker installation. No Ruby or SQLite installation on
 the host is needed. From a fresh repository checkout:
 
@@ -408,10 +410,10 @@ done
 # Remove only this SDK checkout and the four test-owned image tags when done.
 ```
 
-### 1.7.1 candidate: execution validity metadata
+### Published 1.7.1: execution validity metadata
 
 For conditional/selective Payment, the returned execution deadline also
 includes the already verified Payment key-binding proof freshness end. Start
 still re-verifies the full current context. Direct, Long, and receipt
 reconciliation contracts remain unchanged; the historical published-Gem test
-records above identify their own exact artifacts, not this candidate.
+records above identify their own exact artifacts. The 1.7.1 archive was tested as the identical candidate on Ruby 3.4.13 and 4.0.10 before publication; downloading the published Gem confirmed its 217,600-byte size and SHA-256 `f38ae84d187ace432dacb2427f4d32e685230ad659070b2c7b8103b1808d6714`. See [CI](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52092025906/attempts/2) and [release](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1). The native published-Gem lanes are still 1.6.0; real Issuer and processor integration are not claimed.

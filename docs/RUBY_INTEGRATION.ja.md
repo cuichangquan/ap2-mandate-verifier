@@ -10,6 +10,8 @@
 
 ## 1. Docker（1.6.0 baseline）または公開済み1.7.0 Gemで動かす
 
+最新安定版は[1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)です。新規のGemだけの導入では、下記のinstallと版指定の両方を`1.7.1`にしてください。具体的な手順・実測出力は1.7.0 baselineとして保持します。1.7.1公開記録は末尾を参照してください。
+
 Docker導入済みが前提です。ホストへのRuby・SQLiteインストールは不要です。
 新しいcheckoutから実行します：
 
@@ -354,9 +356,9 @@ Dockerで再現する手順は[英語版の手順](RUBY_INTEGRATION.md#continuou
 を参照してください。Ruby版ごとに同じ固定SDKを使い、完了後は今回作成した一時
 checkoutとテスト用imageタグだけを片付けてください。
 
-### 1.7.1候補：実行期限
+### 公開済み1.7.1：実行期限
 
 条件付き／選択的Paymentでは、返された実行期限に検証済みPayment proofの
 鮮度期限も含めます。開始時には従来どおり現在の全入力を再検証します。
 Direct／LongおよびReceipt照合の契約は変わりません。上記の公開Gem検証記録は
-各記録の実配布物に関する履歴であり、この候補の公開後検証を示しません。
+各記録の実配布物に関する履歴です。1.7.1は公開前にRuby 3.4.13／4.0.10で同一候補を検証し、公開後の取得で217,600バイトとSHA-256 `f38ae84d187ace432dacb2427f4d32e685230ad659070b2c7b8103b1808d6714`の一致を確認しました。[CI](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52092025906/attempts/2)・[Release](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1)を参照してください。公開Gemネイティブ検証は引き続き1.6.0が対象で、実Issuer・実決済processorとの接続は未検証です。

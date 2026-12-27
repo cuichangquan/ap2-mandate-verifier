@@ -1,11 +1,13 @@
 # Changelog
 
-## 1.7.1 — release candidate
+## 1.7.1 — 2026-12-27 UTC — Payment execution deadline and interoperability
+
+The [published RubyGems archive](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1) is 217,600 bytes, SHA-256 `f38ae84d187ace432dacb2427f4d32e685230ad659070b2c7b8103b1808d6714`, and matches the verified candidate exactly. [Release tag](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1) points to `a2123fac11765b27dbf3dbdd0c666c12026f4f26` (same tree as candidate `d1fef10b4fd7901927cb6bf48f0cd06d740e04f7`). [CI attempt 2](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52092025906/attempts/2) passed all 10 jobs, including exact-candidate installation/verification on Ruby 3.4.13/4.0.10; historical native published-Gem lanes still use 1.6.0. The archive was downloaded after publication and matched the candidate; this does not claim an additional native 1.7.1 run. Subsequent documentation commits do not rebuild or replace it.
 
 - Correct the conditional/selective PaymentAcceptance execution deadline to include the authenticated Payment key-binding proof's freshness window. Execution start continues to require current full verification; Direct and Long contracts, public API, and receipt observation semantics are unchanged.
 - Extend time-boundary, recovery/revocation, stable execution identity and receipt/settlement regression evidence. No real processor or Issuer integration is claimed.
 - Gate the pinned official AP2 v0.2.0 Python SDK interoperability on both Ruby 3.4.13 and 4.0.10 source CI jobs; preserve the existing strict profiles and documented intentional differences.
-- Preserve the five runtime pins, Ruby version contract, and existing package file whitelist. Publication and exact distribution verification are pending.
+- Preserve the five runtime pins, Ruby version contract, and existing package file whitelist. Publication and exact distribution identity are verified.
 
 ## 1.7.0 — 2026-11-17 UTC — Payment diagnostics
 

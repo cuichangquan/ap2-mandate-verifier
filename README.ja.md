@@ -1,6 +1,6 @@
 # AP2 Mandate Verifier — Checkout・PaymentのRuby SDK
 
-[English](README.md) · **公開済み安定版：1.7.0** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.ja.md)
+[English](README.md) · **公開済み安定版：[1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.ja.md)
 
 対応するAP2 Checkout・Payment MandateをRubyだけで発行・提示・検証できます。
 購入者が何を承認し、Agentが何を選べるか、署名済みの注文・支払いが条件を満たすかを
@@ -38,11 +38,11 @@ Checkout verification only. No payment is executed.
 
 インストール済みGemでは、READMEの相対リンクは同梱ファイルを指します。GitHubへのリンクは、リポジトリのガイド・過去の記録・ソース専用例を開きます。
 
-この最小SDK手順は**公開済み1.7.0**を使います。新CLIは[Gemだけで動かす組込み手順](docs/RUBY_INTEGRATION.ja.md)を使ってください。
+この最小SDK手順は**公開済み1.7.1**を使います。上記Docker例は検証済みの1.7.0固定です。新CLIは[Gemだけで動かす組込み手順](docs/RUBY_INTEGRATION.ja.md)を使ってください。
 
 ```sh
-gem install ap2_mandate_verifier --version 1.7.0
-AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.7.0").full_gem_path')"
+gem install ap2_mandate_verifier --version 1.7.1
+AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.7.1").full_gem_path')"
 ruby "$AP2_GEM_DIR/examples/conditional_checkout.rb"
 ruby "$AP2_GEM_DIR/examples/payment.rb"
 ```
@@ -61,9 +61,9 @@ Gem同梱例で合成鍵・承認を作り、Mandateの発行・提示・検証�
 
 **アプリへ組み込む場合：** [Ruby組込み・プロセス終了後の復旧ガイド](docs/RUBY_INTEGRATION.ja.md)で、
 保護されたアプリ入力、模擬結果の永続化、別プロセス復旧、安全な再送判断を確認してください。
-リポジトリ取得＋公開1.6.0、または**公開済み1.7.0**の同梱CLIで実行します。
-1.7.0のCLIにはリポジトリ取得が不要です。公開1.6.0には新CLIは含まれません。
-[公開済み1.7.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.0)を参照してください。
+リポジトリ取得＋公開1.6.0、または**公開済み1.7.1**の同梱CLIで実行します。
+1.7.1のCLIにはリポジトリ取得が不要です。公開1.6.0には新CLIは含まれません。
+ガイドの1.6.0／1.7.0の検証履歴と[1.7.1リリース](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1)は区別します。
 
 Checkoutは注文内容、Checkout Mandateはその承認・委任を表します。
 Payment MandateはCheckout承認を参照し、支払い条件を追加します。
@@ -107,7 +107,7 @@ Direct／条件付きCheckoutは明示的な複数明細profileで1販売者・�
 ## 導入と対応環境
 
 正式対応は**MRI 3.4.12と4.0.9**です。今回の手順をGemfileで使う場合は
-`gem "ap2_mandate_verifier", "= 1.7.0"`を指定します。
+`gem "ap2_mandate_verifier", "= 1.7.1"`を指定します。
 安定1.xを追うアプリでは`"~> 1.0"`を使いlockfile更新を確認できます。
 `~> 0.8.0`は1.xを選択しません。[移行案内](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md)に互換性の詳細を残しています。
 
@@ -195,14 +195,13 @@ end
 
 </details>
 
-### Payment実行期限（1.7.1候補）
+### Payment実行期限（公開済み1.7.1）
 
 条件付き／選択的Paymentの `Execution#valid_until` に、検証済みPayment proofの
 鮮度期限を含めます。実行開始時の再検証は従来どおりで、新たな実行権限を
 付与する変更ではありません。Direct／Long、公開API、実行時依存は維持します。
 [有効期間監査](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PAYMENT_VALIDITY_AUDIT.md)・
-[相互運用ガイド](docs/RUBY_INTEGRATION.ja.md)を参照してください。公開・実配布物の
-照合は別工程です。上記手順は確認済みの公開1.7.0を対象とします。
+[相互運用ガイド](docs/RUBY_INTEGRATION.ja.md)を参照してください。[公開Gem](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)はRuby 3.4.13・4.0.10で検証した同一の217,600バイトの候補と一致しました。公開タグは`a2123fac11765b27dbf3dbdd0c666c12026f4f26`です。[公開記録](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/CHANGELOG.md)を参照してください。既存Docker例・公開Gemネイティブ検証の対象版は変更していません。
 
 ### Payment以降の診断（公開済み1.7.0）
 
