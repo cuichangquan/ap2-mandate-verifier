@@ -1,11 +1,11 @@
 # Changelog
 
-## 1.8.0 — release candidate — Ruby 4.1 support
+## 1.8.0 — 2026-12-27 UTC — Ruby 4.1 support
 
-- Add MRI 4.1 support as a release-candidate gate, retain MRI 3.4 and 4.0 and the minimum Ruby 3.4.12, and widen the RubyGems installation interval to `>= 3.4.12, < 4.2`.
+- Add formal MRI 4.1 support, retain MRI 3.4 and 4.0 and the minimum Ruby 3.4.12, and widen the RubyGems installation interval to `>= 3.4.12, < 4.2`.
 - Keep the Rails-independent core, existing public APIs, fixed AP2 profile and signed/application state contracts. Optional SQLite persistence stays separate from core runtime installation: retain `2.10.2` on Ruby 3.4/4.0; select `2.12.0` only on Ruby 4.1. The driver adds native 4.1 packages and requires glibc >=2.34 on Linux GNU; no database schema or migration changes. The five exact core dependency pins are unchanged.
-- Extend source and installed-candidate regression and actual pinned official Python SDK interoperability to Ruby 3.4.13, 4.0.10 and 4.1.0. Exact candidate archive, package contents and Bundler installation must be verified before release; see [platform validation](docs/PLATFORM_SUPPORT.md) for the evidence boundary.
-- Published 1.7.1 and historical 1.6.0/1.7.0 artifacts remain unchanged. This record describes the 1.8.0 preparation snapshot, not a published version or a successful run.
+- Extend source and installed-candidate regression and actual pinned official Python SDK interoperability to Ruby 3.4.13, 4.0.10 and 4.1.0. Exact candidate archive, package contents and Bundler installation were verified before release; see [platform validation](docs/PLATFORM_SUPPORT.md) for the evidence boundary.
+- [CI attempt 3](https://github.com/cuichangquan/ap2-mandate-verifier/actions/runs/52105105049/attempts/3) passed all 17 jobs. [Published RubyGems archive](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.8.0): 220,672 bytes, SHA-256 `5cbab0541d14205ca88d341d8e780a212d0dd1b4cfdede2774b99d7af3030b7b`, identical to the tested candidate downloaded after publication. The [release tag](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.8.0) targets `ecfa0097449833cbedd7b23bab44916164563b1a` (exact reviewed tree; 75 payloads match). The 15 platform lanes used the same archive. This is candidate execution plus post-publication byte comparison, not a second native execution. Published 1.7.1 and historical 1.6.0/1.7.0 artifacts remain unchanged. Later documentation commits do not rebuild or replace the published Gem.
 
 ## 1.7.1 — 2026-12-27 UTC — Payment execution deadline and interoperability
 
