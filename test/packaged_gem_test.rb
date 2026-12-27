@@ -34,7 +34,7 @@ expected_loaded = ["lib/ap2_mandate_verifier.rb"] + %w[
   recurring_payment long_payment payment_acceptance payment_acceptance/sqlite_store
   payment_acceptance/recurring_sqlite_store payment_acceptance/long_sqlite_store
 ].map { |name| "lib/ap2_mandate_verifier/#{name}.rb" }
-expected_loaded << "lib/ap2_mandate_verifier/payment_diagnostics.rb" if spec.version.to_s == "1.7.0"
+expected_loaded << "lib/ap2_mandate_verifier/payment_diagnostics.rb" if %w[1.7.0 1.7.1].include?(spec.version.to_s)
 need(loaded.all? { |f| File.realpath(f).start_with?(root + "/") }, "ordinary installed entry")
 loaded_relative = loaded.map { |f| File.realpath(f).delete_prefix(root + "/") }
 need(loaded_relative.sort == expected_loaded.sort, "exact installed load closure")

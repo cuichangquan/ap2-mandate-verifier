@@ -4,7 +4,7 @@ set -eu
 # Candidate-only API assertions are mandatory here; published 1.6.0 runs keep the legacy suite.
 export AP2_PAYMENT_DIAGNOSTICS_TESTS=1
 # Candidate expectation is independent of the public 1.6.0 baseline jobs.
-export AP2_GEM_VERSION=1.7.0
+export AP2_GEM_VERSION=1.7.1
 source_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out_dir=${1:?output directory required}
 artifact=${2:?absolute candidate Gem path required}

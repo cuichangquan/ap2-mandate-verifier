@@ -195,6 +195,15 @@ end
 
 </details>
 
+### Payment実行期限（1.7.1候補）
+
+条件付き／選択的Paymentの `Execution#valid_until` に、検証済みPayment proofの
+鮮度期限を含めます。実行開始時の再検証は従来どおりで、新たな実行権限を
+付与する変更ではありません。Direct／Long、公開API、実行時依存は維持します。
+[有効期間監査](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PAYMENT_VALIDITY_AUDIT.md)・
+[相互運用ガイド](docs/RUBY_INTEGRATION.ja.md)を参照してください。公開・実配布物の
+照合は別工程です。上記手順は確認済みの公開1.7.0を対象とします。
+
 ### Payment以降の診断（公開済み1.7.0）
 
 公開済み1.7.0ではPayment・Receipt・受理結果の任意の診断と、呼び出しごとの

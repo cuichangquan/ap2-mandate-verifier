@@ -353,3 +353,10 @@ Paymentテストを実行します。上記の参照計算・model shapeの意�
 Dockerで再現する手順は[英語版の手順](RUBY_INTEGRATION.md#continuous-official-sdk-regression)
 を参照してください。Ruby版ごとに同じ固定SDKを使い、完了後は今回作成した一時
 checkoutとテスト用imageタグだけを片付けてください。
+
+### 1.7.1候補：実行期限
+
+条件付き／選択的Paymentでは、返された実行期限に検証済みPayment proofの
+鮮度期限も含めます。開始時には従来どおり現在の全入力を再検証します。
+Direct／LongおよびReceipt照合の契約は変わりません。上記の公開Gem検証記録は
+各記録の実配布物に関する履歴であり、この候補の公開後検証を示しません。
