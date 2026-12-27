@@ -1,6 +1,6 @@
 # AP2 Mandate Verifier — Ruby SDK for Checkout and Payment
 
-[日本語](README.ja.md) · **Published stable: 1.7.0** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.md)
+[日本語](README.ja.md) · **Published stable: [1.7.1](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1)** · [Quick Start](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/QUICK_START.md)
 
 Issue, present and verify supported AP2 Checkout and Payment Mandates in plain Ruby.
 Use this Gem when your app needs to check what a buyer approved, what an Agent may
@@ -38,11 +38,11 @@ The command exits 0 only when both cases match expectations. Verification succes
 
 In an installed Gem, relative README links point to bundled files. Links to GitHub open repository guides, historical records or source-only examples.
 
-This minimal SDK quick start uses **published 1.7.0**. For its integration CLI, use the [Gem-only integration instructions](docs/RUBY_INTEGRATION.md).
+This minimal SDK quick start uses **published 1.7.1**; the Docker example above retains its verified 1.7.0 baseline. For its integration CLI, use the [Gem-only integration instructions](docs/RUBY_INTEGRATION.md).
 
 ```sh
-gem install ap2_mandate_verifier --version 1.7.0
-AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.7.0").full_gem_path')"
+gem install ap2_mandate_verifier --version 1.7.1
+AP2_GEM_DIR="$(ruby -e 'puts Gem::Specification.find_by_name("ap2_mandate_verifier", "1.7.1").full_gem_path')"
 ruby "$AP2_GEM_DIR/examples/conditional_checkout.rb"
 ruby "$AP2_GEM_DIR/examples/payment.rb"
 ```
@@ -63,9 +63,9 @@ has its own pinned Gem and verification scope; follow its README for local Check
 **Integrating a real application?** Start with the [Ruby integration and restart
 recovery guide](docs/RUBY_INTEGRATION.md): protected application inputs, persistent
 mock results, separate-process recovery and safe retry decisions. Use this repository
-with published 1.6.0, or install **published 1.7.0** for the bundled CLI without a
-repository checkout. Public 1.6.0 does not include this CLI. See the
-[published 1.7.0](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.0).
+with published 1.6.0, or install **published 1.7.1** for the bundled CLI without a
+repository checkout. Public 1.6.0 does not include this CLI. The guide retains
+its original 1.6.0/1.7.0 evidence and distinguishes the [1.7.1 release](https://github.com/cuichangquan/ap2-mandate-verifier/releases/tag/v1.7.1).
 
 Checkout describes the order; a Checkout Mandate records approval/delegation for it.
 A Payment Mandate adds payment conditions and references the Checkout approval.
@@ -111,7 +111,7 @@ Evidence. [Exact APIs and result/error conventions](docs/PUBLIC_API.md).
 ## Install and support
 
 Formal support: **MRI 3.4.12 and 4.0.9**. For this walkthrough use
-`gem "ap2_mandate_verifier", "= 1.7.0"` in a Gemfile. Applications following stable
+`gem "ap2_mandate_verifier", "= 1.7.1"` in a Gemfile. Applications following stable
 1.x may use `"~> 1.0"` and review lockfile updates. `~> 0.8.0` excludes 1.x;
 [upgrade notes](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/RELEASE_100.md) retain the compatibility details.
 
@@ -206,16 +206,14 @@ Do not call `prepare` again during verification or update saved hashes/reference
 
 </details>
 
-### Payment execution deadline (1.7.1 candidate)
+### Payment execution deadline (published 1.7.1)
 
 The patch aligns the conditional/selective `Execution#valid_until` with the
 earliest verified Payment proof deadline. It does not grant new authority or
 change the full verification performed at execution start. The public API,
 Direct/Long behavior, and runtime dependencies remain unchanged. See the
 [validity audit](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/docs/PAYMENT_VALIDITY_AUDIT.md)
-and [interop guide](docs/RUBY_INTEGRATION.md). Candidate publication and exact
-distribution verification are separate; the examples above refer to the verified
-published 1.7.0 archive until a follow-up publication record is available.
+and [interop guide](docs/RUBY_INTEGRATION.md). The [published archive](https://rubygems.org/gems/ap2_mandate_verifier/versions/1.7.1) matches the exact 217,600-byte candidate tested on Ruby 3.4.13 and 4.0.10. Its source tag points to `a2123fac11765b27dbf3dbdd0c666c12026f4f26`. See the [release record](https://github.com/cuichangquan/ap2-mandate-verifier/blob/main/CHANGELOG.md). The historic Docker and native published-version evidence remains version-specific.
 
 ### Payment diagnostics (published 1.7.0)
 
